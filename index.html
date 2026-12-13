@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>瀬戸内に消ゆ</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<main id="game">
+  <header id="title-bar">
+    <span id="game-title">瀬戸内に消ゆ</span>
+    <span id="chapter-label"></span>
+  </header>
+  <section id="scene-view" aria-label="情景">
+    <div id="scene-sky"></div>
+    <div id="scene-sea"></div>
+    <div id="place-label"></div>
+  </section>
+  <section id="text-window" aria-live="polite"></section>
+  <nav id="command-menu" aria-label="コマンド"></nav>
+  <footer id="hint">コマンドをクリック、または ↑↓キーで選んで Enter</footer>
+</main>
+<script src="src/engine.js"></script>
+</body>
+</html>

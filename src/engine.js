@@ -13,9 +13,11 @@
 * "chapter": "第1章...",
 * "place": "潮見島・港",
 * "theme": { "sky": ["#...", "#..."], "sea": ["#...", "#..."]},
+* "image": "img/scene/port.png",  // 情景画（省略時はthemeのグラデーション）
+* "speaker": "okabe",            // シーン入場時に表示するキャラ画
 * "lines": ["シーン入場時のテキスト",...],
 * "commands": [
-* { "label": "はなす：岡部船長", "lines": [...],
+* { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe",
 * "setFlag": "heard_captain", "giveItem": "ticket",
 * "goto": "port",
 * "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..."}
@@ -38,10 +40,28 @@ const el = {
 chapter: document.getElementById("chapter-label"),
 sky: document.getElementById("scene-sky"),
 sea: document.getElementById("scene-sea"),
+sceneImage: document.getElementById("scene-image"),
+portraitBox: document.getElementById("portrait-box"),
+portrait: document.getElementById("portrait"),
+portraitName: document.getElementById("portrait-name"),
 place: document.getElementById("place-label"),
 text: document.getElementById("text-window"),
 menu: document.getElementById("command-menu"),
 };
+
+function showPortrait(speakerId) {
+const def = speakerId && state.data.characters
+? state.data.characters[speakerId]
+: null;
+if (!def || !def.image) {
+el.portraitBox.hidden = true;
+return;
+}
+el.portrait.src = def.image;
+el.portrait.alt = def.name || "";
+el.portraitName.textContent = def.name || "";
+el.portraitBox.hidden = false;
+}
 
 function showLines(lines) {
 el.text.textContent = (lines || []).join("\n");
@@ -118,6 +138,14 @@ el.sea.style.background =
 `linear-gradient(${scene.theme.sea[0]}, ${scene.theme.sea[1]})`;
 }
 }
+if (scene.image) {
+el.sceneImage.src = scene.image;
+el.sceneImage.hidden = false;
+} else {
+el.sceneImage.hidden = true;
+el.sceneImage.removeAttribute("src");
+}
+showPortrait(scene.speaker);
 showLines(scene.lines);
 renderMenu();
 }
@@ -136,12 +164,14 @@ state.items.push(cmd.giveItem);
 if (cmd.goto) {
 const next = state.data.scenes[cmd.goto];
 enterScene(cmd.goto);
+if (cmd.speaker) showPortrait(cmd.speaker);
 // 移動コマンド自体のテキストがある場合は、移動先の導入文の前に差し込む
 if (cmd.lines && cmd.lines.length && next) {
 showLines([...cmd.lines, "",...(next.lines || [])]);
 }
 return;
 }
+showPortrait(cmd.speaker);
 showLines(cmd.lines);
 renderMenu();
 }

@@ -68,7 +68,50 @@ body {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
 
+#scene-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#dialogue-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+#portrait-box {
+  margin: 0;
+  flex: 0 0 118px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#portrait-box[hidden] {
+  display: none;
+}
+
+#portrait {
+  width: 118px;
+  height: 150px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid #3a4356;
+  background: #171e29;
+}
+
+#portrait-name {
+  font-size: 12px;
+  text-align: center;
+  color: #9fb0c3;
+  letter-spacing: 0.15em;
+}
+
 #text-window {
+  flex: 1;
   min-height: 132px;
   background: #171e29;
   border: 1px solid #3a4356;

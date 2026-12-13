@@ -32,7 +32,9 @@ python3 -m http.server 8000
 ```
 index.html          入口
 src/engine.js       ADVエンジン（シーン遷移・フラグ・持ち物・コマンド選択）
-src/style.css       画面レイアウト（情景はCSSグラデーション）
+src/style.css       画面レイアウト
+img/character/      キャラクター画（Antigravity生成、プロンプトは source/prompts.md）
+img/scene/          風景画（同上）
 data/scenario.json  シーン・会話・コマンドのデータ（シナリオ追加はここを編集）
 spec/scenario.md    シナリオ骨子（あらすじ・登場人物・章構成・真相）
 adr/                設計判断の記録（ADR）
@@ -44,4 +46,4 @@ verify/             検証スクリーンショット
 
 - HTML/CSS/JS、ビルドなし。データはJSONに分離し、シナリオ追加はデータ編集でできる形を保つ
 - 実装前に `adr/` を全て読むこと。大きな決定はADRに追加する（詳細は [CLAUDE.md](CLAUDE.md)）
-- 情景はまずCSSグラデーションで表現し、画像素材は後から差し替え可能にする
+- 情景・キャラ画はAntigravity生成画像（ADR-0002）。画像指定は data/scenario.json の image / speaker / characters で行い、画像がない場面はCSSグラデーションにフォールバックする

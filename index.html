@@ -15,9 +15,16 @@
   <section id="scene-view" aria-label="情景">
     <div id="scene-sky"></div>
     <div id="scene-sea"></div>
+    <img id="scene-image" alt="" hidden>
     <div id="place-label"></div>
   </section>
-  <section id="text-window" aria-live="polite"></section>
+  <div id="dialogue-row">
+    <figure id="portrait-box" hidden>
+      <img id="portrait" alt="">
+      <figcaption id="portrait-name"></figcaption>
+    </figure>
+    <section id="text-window" aria-live="polite"></section>
+  </div>
   <nav id="command-menu" aria-label="コマンド"></nav>
   <footer id="hint">コマンドをクリック、または ↑↓キーで選んで Enter</footer>
 </main>

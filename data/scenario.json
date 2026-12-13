@@ -37,7 +37,8 @@
           "#f2c99b"
         ]
       },
-      "image": "img/scene/sunset.png"
+      "image": "img/scene/sunset.png",
+      "bgm": "ending"
     },
     "ferry": {
       "chapter": "第1章 潮見島――半券の日付",
@@ -86,6 +87,7 @@
         ]
       },
       "image": "img/scene/ferry.png",
+      "bgm": "title",
       "speaker": "shinohara"
     },
     "minshuku": {
@@ -114,7 +116,8 @@
             "を手に入れた。"
           ],
           "requiresFlag": "talked_kazuko",
-          "setFlag": "found_ticket"
+          "setFlag": "found_ticket",
+          "bgm": "tension"
         },
         {
           "goto": "chapter1_end",
@@ -153,6 +156,7 @@
         ]
       },
       "image": "img/scene/minshuku.png",
+      "bgm": "explore",
       "speaker": "kazuko"
     },
     "port": {
@@ -210,10 +214,17 @@
           "#f2ecd8"
         ]
       },
-      "image": "img/scene/port.png"
+      "image": "img/scene/port.png",
+      "bgm": "explore"
     }
   },
   "startScene": "ferry",
+  "music": {
+    "title": { "name": "澪標", "src": "audio/title.ogg" },
+    "explore": { "name": "島の昼下がり", "src": "audio/explore.ogg" },
+    "tension": { "name": "潮の底", "src": "audio/tension.ogg" },
+    "ending": { "name": "夕凪", "src": "audio/ending.ogg" }
+  },
   "characters": {
     "shinohara": {
       "name": "篠原圭",

@@ -14,10 +14,11 @@
 * "place": "潮見島・港",
 * "theme": { "sky": ["#...", "#..."], "sea": ["#...", "#..."]},
 * "image": "img/scene/port.png",  // 情景画（省略時はthemeのグラデーション）
+* "bgm": "explore",              // 場面の曲ID（musicのキー。省略時は前の曲を継続）
 * "speaker": "okabe",            // シーン入場時に表示するキャラ画
 * "lines": ["シーン入場時のテキスト",...],
 * "commands": [
-* { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe",
+* { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe", "bgm": "tension",
 * "setFlag": "heard_captain", "giveItem": "ticket",
 * "goto": "port",
 * "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..."}
@@ -47,7 +48,112 @@ portraitName: document.getElementById("portrait-name"),
 place: document.getElementById("place-label"),
 text: document.getElementById("text-window"),
 menu: document.getElementById("command-menu"),
+overlay: document.getElementById("start-overlay"),
+startButton: document.getElementById("start-button"),
+muteButton: document.getElementById("mute-button"),
+volumeSlider: document.getElementById("volume-slider"),
 };
+
+/* ---- 音楽（BGM） ----
+* 曲の対応は data/scenario.json の music（ID→{name, src}）。
+* シーン／コマンドの bgm で切り替え、同じ曲なら再生し直さない。
+* ブラウザ制約のため、開始オーバーレイのクリック後に再生を始める。
+* 音量・ミュートは localStorage に保存する。 */
+const AUDIO_KEY = "setouchi-miotsukushi-audio";
+const bgm = {
+player: new Audio(),
+current: null,   // 再生中（または再生予定）の曲ID
+desired: null,   // 場面が要求している曲ID
+started: false,  // ユーザー操作で再生解禁済みか
+volume: 0.8,
+muted: false,
+fadeTimer: null,
+};
+bgm.player.loop = true;
+bgm.player.preload = "auto";
+try {
+const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) || "{}");
+if (typeof saved.volume === "number") bgm.volume = saved.volume;
+if (typeof saved.muted === "boolean") bgm.muted = saved.muted;
+} catch (err) { /* 保存が壊れていても既定値で進む */ }
+
+function saveAudioSettings() {
+try {
+localStorage.setItem(AUDIO_KEY,
+JSON.stringify({ volume: bgm.volume, muted: bgm.muted }));
+} catch (err) { /* 保存できなくても再生は続ける */ }
+}
+
+function applyVolume() {
+clearInterval(bgm.fadeTimer); // 進行中のフェードに上書きされないように
+bgm.player.volume = bgm.muted ? 0 : bgm.volume;
+el.muteButton.textContent = bgm.muted ? "✕" : "♪";
+el.muteButton.classList.toggle("muted", bgm.muted);
+el.volumeSlider.value = String(Math.round(bgm.volume * 100));
+}
+
+function fadeTo(target, done) {
+clearInterval(bgm.fadeTimer);
+const from = bgm.player.volume;
+const steps = 12;
+let i = 0;
+bgm.fadeTimer = setInterval(() => {
+i += 1;
+bgm.player.volume = from + (target - from) * (i / steps);
+if (i >= steps) {
+clearInterval(bgm.fadeTimer);
+if (done) done();
+}
+}, 50);
+}
+
+function playBgm(id) {
+if (!id || id === bgm.current) return;
+const def = state.data && state.data.music && state.data.music[id];
+if (!def || !def.src) return;
+bgm.current = id;
+const start = () => {
+bgm.player.src = def.src;
+bgm.player.volume = 0;
+const p = bgm.player.play();
+if (p && p.catch) p.catch(() => { /* 再生拒否時は次の操作で再試行 */ });
+fadeTo(bgm.muted ? 0 : bgm.volume);
+};
+if (bgm.player.src && !bgm.player.paused) {
+fadeTo(0, start);
+} else {
+start();
+}
+}
+
+function requestBgm(id) {
+if (!id) return;
+bgm.desired = id;
+if (bgm.started) playBgm(id);
+}
+
+el.muteButton.addEventListener("click", () => {
+bgm.muted = !bgm.muted;
+saveAudioSettings();
+applyVolume();
+});
+el.volumeSlider.addEventListener("input", () => {
+bgm.volume = Number(el.volumeSlider.value) / 100;
+if (bgm.volume > 0) bgm.muted = false;
+saveAudioSettings();
+applyVolume();
+});
+applyVolume();
+// 検証・デバッグ用に現在の再生状態を公開する
+window.__bgmState = () => ({
+current: bgm.current,
+desired: bgm.desired,
+src: bgm.player.currentSrc || bgm.player.src,
+paused: bgm.player.paused,
+muted: bgm.muted,
+volume: bgm.volume,
+playerVolume: bgm.player.volume,
+});
 
 function showPortrait(speakerId) {
 const def = speakerId && state.data.characters
@@ -147,6 +253,7 @@ el.sceneImage.removeAttribute("src");
 }
 showPortrait(scene.speaker);
 showLines(scene.lines);
+requestBgm(scene.bgm);
 renderMenu();
 }
 
@@ -173,10 +280,12 @@ return;
 }
 showPortrait(cmd.speaker);
 showLines(cmd.lines);
+requestBgm(cmd.bgm);
 renderMenu();
 }
 
 document.addEventListener("keydown", (ev) => {
+if (!el.overlay.hidden) return; // 開始オーバーレイ表示中はコマンド操作を受けない
 if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
 ev.preventDefault();
 state.selected =
@@ -207,6 +316,13 @@ String(err),
 return;
 }
 enterScene(state.data.startScene);
+el.startButton.focus();
 }
+
+el.startButton.addEventListener("click", () => {
+bgm.started = true;
+el.overlay.hidden = true;
+playBgm(bgm.desired);
+});
 
 boot();

@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/* BGM組み込みの検証: ローカルサーバー＋ヘッドレスChromiumで第1章全経路を操作し、
+ * 各場面で正しい曲が再生中であること、ミュート・音量が効くことを確認する。
+ * 実行: NODE_PATH=/tmp/setouchi-verify/node_modules node tools/verify-music.js
+ * （playwright-core と chromium_headless_shell が必要） */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright-core");
+
+const ROOT = path.dirname(__dirname);
+const EXE = process.env.CHROMIUM_EXE ||
+  path.join(process.env.HOME,
+    ".cache/ms-playwright/chromium_headless_shell-1259/" +
+    "chrome-headless-shell-linux64/chrome-headless-shell");
+const MIME = { ".html": "text/html", ".js": "text/javascript",
+  ".css": "text/css", ".json": "application/json", ".png": "image/png",
+  ".ogg": "audio/ogg", ".mid": "audio/midi" };
+
+let pass = 0, fail = 0;
+function check(name, ok, extra) {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? " " + extra : ""}`);
+  if (ok) pass += 1; else fail += 1;
+}
+
+async function main() {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split("?")[0]);
+    const file = path.join(ROOT, url === "/" ? "index.html" : url);
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+      res.end(data);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const port = server.address().port;
+
+  const browser = await chromium.launch({
+    executablePath: EXE,
+    args: ["--autoplay-policy=no-user-gesture-required"],
+  });
+  const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const badResponses = [];
+  page.on("response", (r) => { if (r.status() >= 400) badResponses.push(r.url()); });
+
+  const bgm = () => page.evaluate(() => window.__bgmState());
+  const clickCmd = async (labelPart) => {
+    const btns = page.locator("#command-menu button");
+    const n = await btns.count();
+    for (let i = 0; i < n; i += 1) {
+      if ((await btns.nth(i).textContent()).includes(labelPart)) {
+        await btns.nth(i).click();
+        await page.waitForTimeout(900); // フェード完了待ち
+        return true;
+      }
+    }
+    return false;
+  };
+  const expectTrack = async (name, id) => {
+    const s = await bgm();
+    check(name, s.current === id && !s.paused && s.src.endsWith(`audio/${id}.ogg`),
+      JSON.stringify(s));
+  };
+
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForTimeout(600);
+  check("開始オーバーレイ表示", await page.locator("#start-overlay").isVisible());
+  let s = await bgm();
+  check("開始前は未再生・title予定", s.paused && s.desired === "title", JSON.stringify(s));
+  await page.screenshot({ path: path.join(ROOT, "verify/10-start-overlay.png") });
+
+  await page.click("#start-button");
+  await page.waitForTimeout(900);
+  await expectTrack("フェリー=title「澪標」再生中", "title");
+  await page.screenshot({ path: path.join(ROOT, "verify/11-ferry-music.png") });
+
+  check("手紙コマンド", await clickCmd("和子からの手紙"));
+  await expectTrack("同一場面ではtitle継続", "title");
+
+  check("到着コマンド", await clickCmd("潮見島に到着する"));
+  await expectTrack("港=explore「島の昼下がり」", "explore");
+
+  check("船長コマンド", await clickCmd("岡部船長"));
+  await expectTrack("港の会話でもexplore継続", "explore");
+
+  check("民宿へ移動", await clickCmd("民宿「みやけ」へ"));
+  await expectTrack("民宿=explore継続（再生し直さない）", "explore");
+
+  check("和子と話す", await clickCmd("はなす：和子"));
+  check("澪の部屋（半券）", await clickCmd("澪の部屋"));
+  await expectTrack("半券発見=tension「潮の底」", "tension");
+  await page.screenshot({ path: path.join(ROOT, "verify/12-tension-music.png") });
+
+  check("半券を見せる", await clickCmd("半券を見せる"));
+  await expectTrack("章終了=ending「夕凪」", "ending");
+  await page.screenshot({ path: path.join(ROOT, "verify/13-ending-music.png") });
+
+  // ミュートと音量
+  await page.click("#mute-button");
+  await page.waitForTimeout(200);
+  s = await bgm();
+  check("ミュートで音量0・再生継続", s.muted && s.playerVolume === 0 && !s.paused,
+    JSON.stringify(s));
+  await page.click("#mute-button");
+  await page.evaluate(() => {
+    const slider = document.getElementById("volume-slider");
+    slider.value = "30";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForTimeout(200);
+  s = await bgm();
+  check("音量スライダー30%反映", !s.muted && Math.abs(s.playerVolume - 0.3) < 0.01,
+    JSON.stringify(s));
+  const saved = await page.evaluate(() =>
+    localStorage.getItem("setouchi-miotsukushi-audio"));
+  check("設定がlocalStorage保存", !!saved && JSON.parse(saved).volume === 0.3, saved);
+
+  check("JSエラーなし", errors.length === 0, errors.join(" | "));
+  check("HTTPエラーなし", badResponses.length === 0, badResponses.join(" | "));
+
+  await browser.close();
+  server.close();
+  console.log(`\nPASS ${pass} / FAIL ${fail}`);
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

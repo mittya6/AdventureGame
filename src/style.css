@@ -152,3 +152,88 @@ body {
   text-align: right;
 }
 </style>
+
+/* 音楽コントロール */
+#audio-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#mute-button {
+  font: inherit;
+  background: #1d2735;
+  color: #e8e4d8;
+  border: 1px solid #3a4356;
+  width: 30px;
+  height: 26px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+#mute-button.muted {
+  color: #71839a;
+}
+
+#volume-slider {
+  width: 90px;
+  accent-color: #c9a86a;
+}
+
+/* 開始オーバーレイ（音楽の再生解禁を兼ねる） */
+#start-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 18, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+#start-overlay[hidden] {
+  display: none;
+}
+
+#start-card {
+  text-align: center;
+  padding: 40px 48px;
+  border: 1px solid #3a4356;
+  background: #141c27;
+}
+
+#start-title {
+  font-size: 34px;
+  letter-spacing: 0.4em;
+  margin: 0 0 12px;
+  text-indent: 0.4em;
+}
+
+#start-sub {
+  color: #9fb0c3;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  margin: 0 0 28px;
+}
+
+#start-button {
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  background: #2b3a50;
+  color: #fff;
+  border: 1px solid #c9a86a;
+  padding: 12px 44px;
+  cursor: pointer;
+}
+
+#start-button:hover {
+  background: #36496a;
+}
+
+#start-note {
+  color: #71839a;
+  font-size: 12px;
+  margin: 18px 0 0;
+}

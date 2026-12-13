@@ -24,6 +24,7 @@ python3 -m http.server 8000
 
 - 操作：コマンドをクリック、または矢印キー（↑↓）で選んでEnter
 - コマンドは「はなす／しらべる／いどう／もちもの」が基本。場面ごとに内容が変わる
+- 音楽：開始画面の「はじめる」でBGMが流れ始める。場面ごとに曲が切り替わる（タイトル「澪標」／探索「島の昼下がり」／緊迫「潮の底」／結末「夕凪」）。右上の♪ボタンとスライダーでミュート・音量調整（設定は保存される）
 
 現在遊べるのは第1章「潮見島――半券の日付」の冒頭（フェリー到着〜民宿での聞き込みまで）。
 
@@ -35,6 +36,8 @@ src/engine.js       ADVエンジン（シーン遷移・フラグ・持ち物・
 src/style.css       画面レイアウト
 img/character/      キャラクター画（Antigravity生成、プロンプトは source/prompts.md）
 img/scene/          風景画（同上）
+audio/              BGM（自作MIDI＋OGG、4曲）
+tools/              音楽生成スクリプト（generate_music.py）
 data/scenario.json  シーン・会話・コマンドのデータ（シナリオ追加はここを編集）
 spec/scenario.md    シナリオ骨子（あらすじ・登場人物・章構成・真相）
 adr/                設計判断の記録（ADR）
@@ -47,3 +50,4 @@ verify/             検証スクリーンショット
 - HTML/CSS/JS、ビルドなし。データはJSONに分離し、シナリオ追加はデータ編集でできる形を保つ
 - 実装前に `adr/` を全て読むこと。大きな決定はADRに追加する（詳細は [CLAUDE.md](CLAUDE.md)）
 - 情景・キャラ画はAntigravity生成画像（ADR-0002）。画像指定は data/scenario.json の image / speaker / characters で行い、画像がない場面はCSSグラデーションにフォールバックする
+- BGMは自作（ADR-0003）。曲指定は data/scenario.json の music / bgm で行い、生成は tools/generate_music.py（MIDI→FluidSynth→OGG、ラップアラウンドループ）

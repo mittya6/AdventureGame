@@ -11,7 +11,20 @@
   <header id="title-bar">
     <span id="game-title">瀬戸内の澪標</span>
     <span id="chapter-label"></span>
+    <span id="audio-controls">
+      <button id="mute-button" type="button" aria-label="音楽のオン・オフ">♪</button>
+      <input id="volume-slider" type="range" min="0" max="100" value="80"
+             aria-label="音楽の音量">
+    </span>
   </header>
+  <div id="start-overlay">
+    <div id="start-card">
+      <p id="start-title">瀬戸内の澪標</p>
+      <p id="start-sub">瀬戸内の島々を巡る、コマンド選択式推理アドベンチャー</p>
+      <button id="start-button" type="button">はじめる</button>
+      <p id="start-note">音楽が流れます（右上の♪で消せます）</p>
+    </div>
+  </div>
   <section id="scene-view" aria-label="情景">
     <div id="scene-sky"></div>
     <div id="scene-sea"></div>

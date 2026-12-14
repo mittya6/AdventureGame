@@ -14,7 +14,9 @@
 
 ## 遊び方
 
-ビルド不要。ローカルサーバーで開く（JSONをfetchするため `file://` では動かない）。
+ブラウザでそのまま遊べる：https://setouchinomiotsukushi.netlify.app/
+
+ビルド不要。ローカルで動かす場合はローカルサーバーで開く（JSONをfetchするため `file://` では動かない）。
 
 ```sh
 cd setouchi-ni-kiyu

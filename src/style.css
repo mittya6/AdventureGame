@@ -157,15 +157,48 @@ body {
   background: rgba(4, 10, 18, 0.62);
 }
 
+/* テキスト枠は4行分の固定高さ。長い文章はページ送りで読む（ADR-0013）。
+ * 文章量で枠が伸びないので、下のコマンドUIの位置がずれない。
+ * 右側の余白はページ送りインジケータ（▼）の置き場所。 */
 #text-window {
-  min-height: 132px;
+  position: relative;
+  height: calc(1.9em * 4 + 30px);
+  overflow: hidden;
   background: #171e29;
   border: 1px solid #3a4356;
-  padding: 14px 18px;
+  padding: 14px 32px 14px 18px;
   line-height: 1.9;
   font-size: 16px;
   white-space: pre-wrap;
   cursor: pointer;
+}
+
+#text-body {
+  display: block;
+}
+
+#text-window:focus-visible {
+  outline: 1px solid #c9a86a;
+  outline-offset: 2px;
+}
+
+/* 続きがあるときだけ右下に出るページ送りインジケータ */
+#page-indicator {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-size: 13px;
+  color: #c9a86a;
+  animation: page-indicator-bounce 1s ease-in-out infinite;
+}
+
+#page-indicator[hidden] {
+  display: none;
+}
+
+@keyframes page-indicator-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
 }
 
 /* コマンド：2列を基本に均等割り。奇数個なら最後が全幅に広がる */
@@ -460,7 +493,11 @@ input[type="range"].volume-range::-moz-range-thumb {
   #scene-view { height: 232px; }
   #portrait-box { left: 4px; height: 94%; }
   #place-label { font-size: 15px; }
-  #text-window { font-size: 15px; padding: 12px 14px; }
+  #text-window {
+    font-size: 15px;
+    height: calc(1.9em * 4 + 26px);
+    padding: 12px 28px 12px 14px;
+  }
   #command-menu button {
     font-size: 14px;
     padding: 10px;

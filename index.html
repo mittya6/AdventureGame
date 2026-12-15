@@ -51,9 +51,11 @@
     </figure>
     <div id="place-label"></div>
   </section>
-  <section id="text-window" aria-live="polite" title="クリックで全文表示"></section>
+  <section id="text-window" aria-live="polite" tabindex="0"
+           title="クリックで次へ"><span id="text-body"></span><span
+           id="page-indicator" hidden aria-hidden="true">▼</span></section>
   <nav id="command-menu" aria-label="コマンド"></nav>
-  <footer id="hint">コマンドをクリック、または ↑↓キーで選んで Enter</footer>
+  <footer id="hint">本文クリックで次へ／コマンドはクリック、または ↑↓キーで選んで Enter</footer>
 </main>
 <script src="src/engine.js"></script>
 </body>

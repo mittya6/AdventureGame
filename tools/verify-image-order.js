@@ -70,8 +70,14 @@ async function main() {
     return false;
   };
   const finishText = async (page) => {
-    await page.click("#text-window");
-    await page.waitForTimeout(100);
+    // 表示途中はページ全文表示、続きがあれば次ページへ（最終ページまで）
+    for (let i = 0; i < 10; i += 1) {
+      const s = await page.evaluate(() => window.__gameState());
+      if (!s.pendingImage && s.textShown === s.textPageFull &&
+          !s.hasNextPage) return;
+      await page.click("#text-window");
+      await page.waitForTimeout(100);
+    }
   };
 
   /* --- 1. 遅延時: 画像が揃うまでテキストが始まらない --- */
@@ -93,7 +99,8 @@ async function main() {
   await finishText(page);
   const before = await page.evaluate(() => window.__gameState());
   check("港に到着し導入文が全文表示", before.sceneId === "port" &&
-    before.textShown === before.textFull && !before.pendingImage,
+    before.textShown === before.textPageFull && !before.hasNextPage &&
+    !before.pendingImage,
     before.sceneId);
 
   // テキスト速度を「ゆっくり」にして、開始直後の途中表示を観測できるようにする
@@ -188,14 +195,16 @@ async function main() {
   // 失敗が確定すれば待ちは解け、テキストが全文まで流れる
   await page2.waitForFunction(() => {
     const s = window.__gameState();
-    return !s.pendingImage && s.textShown === s.textFull && s.textFull.length > 0;
+    return !s.pendingImage && s.textShown === s.textPageFull &&
+      s.textFull.length > 0;
   }, null, { timeout: 10000 });
   const failed = await page2.evaluate(() => ({
     state: window.__gameState(),
     images: window.__imageState(),
   }));
-  check("画像読み込み失敗でもテキストが全文表示される",
-    failed.state.textShown === failed.state.textFull &&
+  check("画像読み込み失敗でもテキストが表示される",
+    failed.state.textShown === failed.state.textPageFull &&
+    failed.state.textShown.length > 0 &&
     failed.images.failed.some((src) => src.includes("okabe")),
     `failed=${failed.images.failed.join(",")}`);
   check("JSエラーなし（失敗ケース）", errors2.length === 0, errors2.join(" | "));

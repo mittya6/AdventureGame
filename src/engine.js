@@ -44,6 +44,12 @@
  * - 人物（全表情）・背景画像は起動時（開始オーバーレイ表示中）にプリロードする
  * - 画像が切り替わる場面では、読み込み完了→画像切替→テキスト開始の順を保証する
  * - 読み込み失敗時はテキストを止めずに進める
+ *
+ * テキスト表示（ADR-0013）:
+ * - テキスト枠は4行分の固定高さ。長い文章は実測でページ分割し、
+ *   本文クリック／Enter／スペースで次のページへ進む（続きは▼で示す）
+ * - タイプライター表示中のクリックはそのページの全文表示、
+ *   全文表示後のクリックで次ページ。バックログには全文が残る
  */
 
 const state = {
@@ -72,6 +78,8 @@ const el = {
   portraitName: document.getElementById("portrait-name"),
   place: document.getElementById("place-label"),
   text: document.getElementById("text-window"),
+  textBody: document.getElementById("text-body"),
+  pageIndicator: document.getElementById("page-indicator"),
   menu: document.getElementById("command-menu"),
   overlay: document.getElementById("start-overlay"),
   startButton: document.getElementById("start-button"),
@@ -296,56 +304,177 @@ window.__imageState = () => ({
   displayedSceneSrc: state.displayedSceneSrc,
 });
 
-/* ---- テキスト表示（タイプライター） ---- */
-const typewriter = { timer: null, full: "", shown: 0 };
-// 画像読み込み待ちで保留中の表示 { seq, applyImages, full }
+/* ---- テキスト表示（固定高さ＋ページ送り＋タイプライター、ADR-0013） ----
+ * テキスト枠は4行分の固定高さ。文章量で枠が伸びると下のコマンドUIが
+ * ずれてストレスになるため、長い文章は枠に収まる分量ごとに分割し、
+ * クリック／Enter／スペースで次のページへ進む。
+ * 分割は文字数ではなく実測（同じ幅・書体で描画して高さを測る）で行うので、
+ * 表示幅が変わるスマホでも枠からはみ出さない。 */
+const typewriter = { timer: null, full: "", shown: 0 }; // full は現在ページの全文
+const paging = {
+  full: "",        // 分割前の全文
+  pages: [],       // { text, start, end }（start/end は全文中の位置）
+  index: 0,        // 現在ページ
+  width: 0,        // 分割時の本文幅（リサイズ検知用）
+};
+// 画像読み込み待ちで保留中の表示 { seq, applyImages, full, pageIndex }
 let pendingDisplay = null;
 let displaySeq = 0;
 
+function hasNextPage() {
+  return paging.index < paging.pages.length - 1;
+}
+
+function updatePageIndicator() {
+  // 続きがあり、現在ページが全文表示済みのときだけ▼を出す
+  const show = hasNextPage() && !typewriter.timer && !pendingDisplay;
+  el.pageIndicator.hidden = !show;
+  el.text.title = show ? "クリックで次の文章へ" : "クリックで次へ";
+}
+
+/* 実測用要素: 本文と同じ幅・書体・行高で不可視描画し、高さを測る */
+let measurer = null;
+function measureFits(text, availHeight) {
+  if (!measurer) {
+    measurer = document.createElement("div");
+    measurer.setAttribute("aria-hidden", "true");
+    measurer.style.cssText =
+      "position:fixed;left:-9999px;top:0;visibility:hidden;" +
+      "pointer-events:none;white-space:pre-wrap;";
+    document.body.appendChild(measurer);
+  }
+  const cs = getComputedStyle(el.text);
+  measurer.style.width = `${el.textBody.clientWidth}px`;
+  measurer.style.font = cs.font;
+  measurer.style.lineHeight = cs.lineHeight;
+  measurer.style.letterSpacing = cs.letterSpacing;
+  measurer.textContent = text;
+  return measurer.scrollHeight <= availHeight + 1;
+}
+
+/* 全文を枠に収まるページへ分割する。各ページは全文中の位置も持つ
+ * （リサイズ時の再分割で、読んでいた位置のページへ戻るため）。 */
+function paginateText(full) {
+  paging.full = full;
+  paging.width = el.textBody.clientWidth;
+  const cs = getComputedStyle(el.text);
+  const availHeight = el.text.clientHeight -
+    parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const pages = [];
+  let pos = 0;
+  while (pos < full.length) {
+    while (pos < full.length && full[pos] === "\n") pos += 1;
+    if (pos >= full.length) break;
+    const rest = full.slice(pos);
+    if (measureFits(rest.replace(/\n+$/, ""), availHeight)) {
+      pages.push({ text: rest.replace(/\n+$/, ""), start: pos, end: full.length });
+      break;
+    }
+    // 枠に収まる最長の接頭辞を二分探索で探す
+    let lo = 1;
+    let hi = rest.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (measureFits(rest.slice(0, mid).replace(/\n+$/, ""), availHeight)) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    const text = rest.slice(0, lo).replace(/[\n ]+$/, "");
+    pages.push({ text, start: pos, end: pos + lo });
+    pos += lo;
+  }
+  if (pages.length === 0) pages.push({ text: "", start: 0, end: 0 });
+  paging.pages = pages;
+  return pages;
+}
+
+/* 現在ページをタイプライター表示する（instant で即時全文表示） */
+function renderPage(index, instant) {
+  clearInterval(typewriter.timer);
+  typewriter.timer = null;
+  paging.index = Math.max(0, Math.min(index, paging.pages.length - 1));
+  const pageText = paging.pages[paging.index].text;
+  typewriter.full = pageText;
+  const speed = settings.textSpeed;
+  if (instant || !speed || pageText.length === 0) {
+    typewriter.shown = pageText.length;
+    el.textBody.textContent = pageText;
+    updatePageIndicator();
+    return;
+  }
+  typewriter.shown = 0;
+  el.textBody.textContent = "";
+  typewriter.timer = setInterval(() => {
+    // 改行や空白はまとめて送り、体感速度をそろえる
+    do {
+      typewriter.shown += 1;
+    } while (typewriter.shown < pageText.length &&
+             /[\s\n]/.test(pageText[typewriter.shown - 1]));
+    el.textBody.textContent = pageText.slice(0, typewriter.shown);
+    if (typewriter.shown >= pageText.length) finishTypewriter();
+  }, speed);
+  updatePageIndicator(); // 表示中は▼を隠す
+}
+
+/* 全文を分割して指定ページ（既定は先頭）から表示する */
+function renderText(full, pageIndex) {
+  clearInterval(typewriter.timer);
+  typewriter.timer = null;
+  paginateText(full);
+  renderPage(pageIndex || 0);
+}
+
+/* 表示途中のページを全文表示にする。画像待ち中は切替＋先頭ページ全文表示。
+ * 何か進めたら true（Enter処理で「まず全文表示」を判定するため）。 */
 function finishTypewriter() {
   if (pendingDisplay) {
-    // 画像待ちの間でも、クリック／Enterで即座に全文表示できるようにする
+    // 画像待ちの間でも、クリック／Enterで即座に表示できるようにする
     const pending = pendingDisplay;
     pendingDisplay = null;
     displaySeq += 1; // 読み込み完了後の遅延表示を無効化
     if (pending.applyImages) pending.applyImages();
-    typewriter.full = pending.full;
-    typewriter.shown = pending.full.length;
-    el.text.textContent = pending.full;
+    paginateText(pending.full);
+    renderPage(pending.pageIndex || 0, true);
     return true;
   }
   if (!typewriter.timer) return false;
   clearInterval(typewriter.timer);
   typewriter.timer = null;
   typewriter.shown = typewriter.full.length;
-  el.text.textContent = typewriter.full;
+  el.textBody.textContent = typewriter.full;
+  updatePageIndicator();
   return true;
 }
 
-function renderText(full) {
-  finishTypewriter();
-  typewriter.full = full;
-  const speed = settings.textSpeed;
-  if (!speed || full.length === 0) {
-    typewriter.shown = full.length;
-    el.text.textContent = full;
-    return;
-  }
-  typewriter.shown = 0;
-  el.text.textContent = "";
-  typewriter.timer = setInterval(() => {
-    // 改行や空白はまとめて送り、体感速度をそろえる
-    do {
-      typewriter.shown += 1;
-    } while (typewriter.shown < full.length &&
-             /[\s\n]/.test(full[typewriter.shown - 1]));
-    el.text.textContent = full.slice(0, typewriter.shown);
-    if (typewriter.shown >= full.length) finishTypewriter();
-  }, speed);
+/* 本文送り: 表示途中ならそのページの全文表示、全文表示済みなら次ページ。
+ * 進めたら true。最後のページでは false（コマンド選択に戻る）。 */
+function advanceText() {
+  if (finishTypewriter()) return true;
+  if (!hasNextPage()) return false;
+  renderPage(paging.index + 1);
+  return true;
 }
 
-// テキスト枠クリックで全文表示（表示中のみ）
-el.text.addEventListener("click", () => finishTypewriter());
+// テキスト枠クリックで次へ（全文表示→次ページ）
+el.text.addEventListener("click", () => advanceText());
+
+/* 幅が変わったら再分割し、読んでいた位置のページへ戻る */
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!paging.full || el.textBody.clientWidth === paging.width) return;
+    const offset = paging.pages[paging.index]
+      ? paging.pages[paging.index].start : 0;
+    const wasTyping = !!typewriter.timer;
+    paginateText(paging.full);
+    let index = paging.pages.findIndex((p) => offset < p.end);
+    if (index < 0) index = paging.pages.length - 1;
+    renderPage(index, !wasTyping);
+  }, 150);
+});
 
 /* ---- バックログ ---- */
 function speakerName(speakerId) {
@@ -366,7 +495,9 @@ function pushBacklog(head, text) {
  * opts.images: このテキストと一緒に切り替わる画像srcの配列。
  * opts.applyImages: 画像切替の実処理。未読み込み画像がある場合は
  *   読み込み完了後に applyImages → テキスト開始の順で実行する（ADR-0005）。
- *   既にキャッシュ済み／画像が変わらない場合は遅延なく即時表示する。 */
+ *   既にキャッシュ済み／画像が変わらない場合は遅延なく即時表示する。
+ * opts.pageIndex: 表示開始ページ（ロード復元時）。既定は先頭ページ。
+ * バックログにはページ分割前の全文を積む。 */
 function showLines(lines, opts) {
   const options = opts || {};
   state.currentLines = (lines || []).slice();
@@ -384,16 +515,19 @@ function showLines(lines, opts) {
     .filter((src) => src && !imageSettled(src));
   if (waiting.length === 0) {
     if (options.applyImages) options.applyImages();
-    renderText(full);
+    renderText(full, options.pageIndex);
     return;
   }
   // 画像が揃うまでは前の画面のまま待ち、テキストは流し始めない
-  pendingDisplay = { seq, applyImages: options.applyImages, full };
+  pendingDisplay = {
+    seq, applyImages: options.applyImages, full,
+    pageIndex: options.pageIndex,
+  };
   Promise.all(waiting.map((src) => preloadImage(src))).then(() => {
     if (!pendingDisplay || pendingDisplay.seq !== seq) return; // 新しい表示に置き換わった
     pendingDisplay = null;
     if (options.applyImages) options.applyImages();
-    renderText(full);
+    renderText(full, options.pageIndex);
   });
 }
 
@@ -515,7 +649,8 @@ function renderMenuSelection() {
  * opts.speaker: 話者の上書き
  * opts.expression: 表情の上書き
  * opts.log === false: バックログに積まない（ロード復元時）
- * opts.bgm: 曲IDの上書き（ロード復元時） */
+ * opts.bgm: 曲IDの上書き（ロード復元時）
+ * opts.pageIndex: 表示開始ページ（ロード復元時） */
 function enterScene(sceneId, opts) {
   const options = opts || {};
   const scene = state.data.scenes[sceneId];
@@ -561,6 +696,7 @@ function enterScene(sceneId, opts) {
     head: scene.place || speakerName(state.currentSpeaker),
     images: [sceneUnchanged ? null : scene.image, portrait.src],
     applyImages,
+    pageIndex: options.pageIndex,
   });
   requestBgm(options.bgm !== undefined ? options.bgm : scene.bgm);
   renderMenu();
@@ -687,15 +823,15 @@ function openSettings() {
   speed.addEventListener("change", () => {
     settings.textSpeed = Number(speed.value);
     saveSettings();
-    // 効き目がすぐ分かるよう、現在のテキストを新しい速度で表示し直す
+    // 効き目がすぐ分かるよう、現在のページを新しい速度で表示し直す
     // （画像読み込み待ちの間は、順序保証のため表示し直さない）
-    if (!pendingDisplay) renderText(state.currentLines.join("\n"));
+    if (!pendingDisplay && paging.pages.length > 0) renderPage(paging.index);
   });
   speedRow.append(speedLabel, speed);
 
   const note = document.createElement("p");
   note.className = "settings-note";
-  note.textContent = "テキスト表示中に本文をクリックすると全文がすぐ出ます。設定はこのブラウザに保存されます。";
+  note.textContent = "本文をクリックすると、そのページの全文表示→次のページへ進みます。設定はこのブラウザに保存されます。";
 
   el.panelBody.append(volumeRow, speedRow, note);
   paintVolumeSlider(volume);
@@ -721,6 +857,7 @@ function saveGame() {
     currentLines: state.currentLines,
     currentSpeaker: state.currentSpeaker,
     currentExpression: state.currentExpression,
+    pageIndex: paging.index,
     bgm: bgm.desired,
   };
   try {
@@ -753,6 +890,7 @@ function loadGame() {
     speaker: data.currentSpeaker || null,
     expression: data.currentExpression || null,
     bgm: data.bgm || undefined,
+    pageIndex: data.pageIndex || 0,
     log: false,
   });
   showSystemMessage("ロードした");
@@ -774,8 +912,13 @@ window.__gameState = () => ({
   textSpeed: settings.textSpeed,
   speaker: state.currentSpeaker,
   expression: state.currentExpression,
-  textShown: el.text.textContent,
+  textShown: el.textBody.textContent,
   textFull: state.currentLines.join("\n"),
+  textPageFull: typewriter.full,
+  pageIndex: paging.index,
+  pageCount: paging.pages.length,
+  hasNextPage: hasNextPage(),
+  pageIndicatorVisible: !el.pageIndicator.hidden,
   pendingImage: !!pendingDisplay,
 });
 
@@ -798,12 +941,14 @@ document.addEventListener("keydown", (ev) => {
     const n = Math.max(state.visibleCommands.length, 1);
     state.selected = (state.selected - 1 + n) % n;
     renderMenuSelection();
-  } else if (ev.key === "Enter") {
+  } else if (ev.key === "Enter" || ev.key === " ") {
     // ボタンにフォーカスがあるときはブラウザ標準のクリックに任せる（二重実行防止）
     if (target && target.closest && target.closest("button")) return;
     ev.preventDefault();
-    if (finishTypewriter()) return; // 表示途中ならまず全文表示
-    executeCommand(state.selected);
+    // 表示途中はそのページの全文表示、続きがあれば次ページへ。
+    // 最後のページまで読み終わってから、Enterでコマンド実行に戻る
+    if (advanceText()) return;
+    if (ev.key === "Enter") executeCommand(state.selected);
   }
 });
 
@@ -829,6 +974,7 @@ async function boot() {
 el.startButton.addEventListener("click", () => {
   bgm.started = true;
   el.overlay.hidden = true;
+  el.text.focus(); // Enter／スペースのページ送りをすぐ使えるように
   playBgm(bgm.desired);
   // オーバーレイの裏で流れ終わっていた導入文は、開始後に流し直す
   if (!pendingDisplay && !typewriter.timer && state.currentLines.length > 0) {

@@ -92,10 +92,16 @@ async function main() {
     return false;
   };
   const waitText = async () => {
-    await page.waitForFunction(() => {
-      const s = window.__gameState();
-      return !s.pendingImage && s.textShown === s.textFull;
-    }, null, { timeout: 15000 });
+    for (let i = 0; i < 10; i += 1) {
+      await page.waitForFunction(() => {
+        const s = window.__gameState();
+        return !s.pendingImage && s.textShown === s.textPageFull;
+      }, null, { timeout: 15000 });
+      const s = await page.evaluate(() => window.__gameState());
+      if (!s.hasNextPage) return;
+      await page.click("#text-window");
+      await page.waitForTimeout(120);
+    }
   };
   const portraitInfo = () => page.evaluate(() => {
     const box = document.getElementById("portrait-box");

@@ -65,12 +65,17 @@ async function main() {
     }
     return false;
   };
-  // タイプライター完了待ち（全文表示になるまで）
+  // タイプライター完了＋最終ページまでページ送りする
   const waitText = async () => {
-    await page.waitForFunction(() => {
-      const s = window.__gameState();
-      return s.textShown === s.textFull;
-    }, null, { timeout: 15000 });
+    for (let i = 0; i < 10; i += 1) {
+      await page.waitForFunction(() => {
+        const s = window.__gameState();
+        return !s.pendingImage && s.textShown === s.textPageFull;
+      }, null, { timeout: 15000 });
+      if (!(await game()).hasNextPage) return;
+      await page.click("#text-window");
+      await page.waitForTimeout(120);
+    }
   };
 
   await page.goto(url);
@@ -192,7 +197,8 @@ async function main() {
     s.items.includes("letter") &&
     s.backlogLength === beforeReload.backlogLength &&
     (s.visited.minshuku || []).includes("はなす：和子") &&
-    s.textShown === s.textFull && s.textFull.includes("家出なんかじゃありません"),
+    !s.hasNextPage && s.textShown === s.textPageFull &&
+    s.textFull.includes("家出なんかじゃありません"),
     JSON.stringify(s));
   const roomVisible = await page.evaluate(() =>
     [...document.querySelectorAll("#command-menu button")]
@@ -224,8 +230,10 @@ async function main() {
   // 一瞬設定ではコマンド実行直後に全文が出る
   check("澪の部屋（半券）", await clickCmd("澪の部屋"));
   s = await game();
-  check("一瞬設定で全文即時表示", s.textShown === s.textFull &&
-    s.textFull.includes("半券"), s.textShown.slice(0, 60));
+  check("一瞬設定で1ページ目が即時全文表示",
+    s.textShown === s.textPageFull && s.textFull.includes("半券"),
+    s.textShown.slice(0, 60));
+  await waitText(); // 最終ページまで送る
 
   // ゆっくり設定では表示途中で止められ、クリックで全文になる
   await page.click("#settings-button");
@@ -235,12 +243,13 @@ async function main() {
   await page.waitForTimeout(250);
   s = await game();
   check("ゆっくり設定でタイプライター表示中",
-    s.textShown.length > 0 && s.textShown.length < s.textFull.length,
-    `${s.textShown.length}/${s.textFull.length}`);
+    s.textShown.length > 0 && s.textShown.length < s.textPageFull.length,
+    `${s.textShown.length}/${s.textPageFull.length}`);
   await page.click("#text-window");
   await page.waitForTimeout(150);
   s = await game();
-  check("本文クリックで全文表示", s.textShown === s.textFull);
+  check("本文クリックでそのページの全文表示",
+    s.textShown === s.textPageFull);
 
   // 章終了まで通し
   await page.evaluate(() => {

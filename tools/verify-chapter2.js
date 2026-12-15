@@ -62,10 +62,17 @@ async function main() {
     }
     return false;
   };
-  const waitText = () => page.waitForFunction(() => {
-    const s = window.__gameState();
-    return s.textShown === s.textFull;
-  }, null, { timeout: 20000 });
+  const waitText = async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await page.waitForFunction(() => {
+        const s = window.__gameState();
+        return !s.pendingImage && s.textShown === s.textPageFull;
+      }, null, { timeout: 20000 });
+      if (!(await game()).hasNextPage) return;
+      await page.click("#text-window");
+      await page.waitForTimeout(120);
+    }
+  };
   const shot = (name) => page.screenshot({ path: path.join(ROOT, "verify", name) });
   const imgSrc = () => page.evaluate(() =>
     document.getElementById("scene-image").getAttribute("src"));

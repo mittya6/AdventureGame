@@ -168,11 +168,11 @@ async function main() {
   // プリロード: 全キャラ＋全背景がキャッシュに載っている
   await page.waitForFunction(() => {
     const s = window.__imageState();
-    return s.loaded.length >= 33;
+    return s.loaded.length >= 35;
   }, null, { timeout: 10000 });
   const images = await page.evaluate(() => window.__imageState());
-  check("全画像（表情24＋背景7）がプリロード済み",
-    images.loaded.length >= 33 && images.failed.length === 0,
+  check("全画像（表情24＋背景11）がプリロード済み",
+    images.loaded.length >= 35 && images.failed.length === 0,
     `loaded=${images.loaded.length} cached=${images.cached.length}`);
   check("JSエラーなし（遅延ケース）", errors.length === 0, errors.join(" | "));
   await context.close();

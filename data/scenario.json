@@ -94,9 +94,17 @@
       "desc": "鉄浜造船所の閉鎖反対署名簿の写し。工員や島の人々の名前がびっしり並ぶ。事故当夜、拓也が持っていたはずの資料だ。",
       "name": "閉鎖反対署名簿の写し"
     },
+    "stake_photo": {
+      "desc": "開発予定地の境界杭を写した写真。杭には真新しい傷があり、抜いて打ち直した跡が見える。土地の面積を水増しして補助金を受け取るための工作か。",
+      "name": "境界杭の写真"
+    },
     "ticket": {
       "desc": "澪の部屋の引き出しにあった半券。日付は、澪が島を出たとされる日の「前日」になっている。おかしい。",
       "name": "フェリーの半券"
+    },
+    "tide_table": {
+      "desc": "港の待合所に貼られていた潮見表。拓也が亡くなった夜、干潮は23時12分。最終フェリーが出た後も、砂州が現れて隣の鉄浜島まで歩いて渡れる時間があった。",
+      "name": "潮見表"
     }
   },
   "music": {
@@ -225,6 +233,19 @@
       "chapter": "第3章 神楽島――祭りの太鼓",
       "commands": [
         {
+          "goto": "mikan_orchard",
+          "label": "いどう：蜜柑島へ（第4章へ）",
+          "lines": [
+            {
+              "bgm": "ending",
+              "image": "img/scene/sunset.png",
+              "place": "神楽島・朝の海",
+              "speaker": null,
+              "text": "フェリーは朝の海を進み、蜜柑島へ向かった。"
+            }
+          ]
+        },
+        {
           "goto": "kagura_festival",
           "label": "いどう：祭りの通りへ戻る（自由に歩く）",
           "lines": [
@@ -243,10 +264,47 @@
         },
         "澪は生きている。帳簿の写しを守りながら、島々を移動している。",
         "第3章「神楽島――祭りの太鼓」　ここまで。",
-        "次は蜜柑島。開発予定地と、藤堂のアリバイを調べよう。",
-        "次章「蜜柑島――干潮の砂州」へつづく（未実装）。"
+        "次は蜜柑島。開発予定地と、藤堂のアリバイを調べよう。"
       ],
       "place": "神楽島・朝の海",
+      "theme": {
+        "sea": [
+          "#3d5a73",
+          "#1c2f42"
+        ],
+        "sky": [
+          "#d97b5a",
+          "#f2c99b"
+        ]
+      }
+    },
+    "chapter4_end": {
+      "bgm": "ending",
+      "chapter": "第4章 蜜柑島――干潮の砂州",
+      "commands": [
+        {
+          "goto": "mikan_orchard",
+          "label": "いどう：柑橘畑へ戻る（自由に歩く）",
+          "lines": [
+            "柑橘畑へ戻った。もう少し島を歩いてみよう。"
+          ]
+        }
+      ],
+      "image": "img/scene/sunset.png",
+      "lines": [
+        {
+          "bgm": "ending",
+          "image": "img/scene/sunset.png",
+          "place": "蜜柑島・夕景",
+          "speaker": null,
+          "text": "夕日が、潮の満ち始めた砂州を橙色に染めていた。"
+        },
+        "藤堂のアリバイは崩れた。境界杭の傷と、帳簿の写しがそろえば、不正は公になる。",
+        "そのとき白石の電話が鳴った。「澪さんからです。潮見島の祭りの夜に、姿を現すって」",
+        "第4章「蜜柑島――干潮の砂州」　ここまで。",
+        "次章「潮見島――祭りの夜に」へつづく（未実装）。"
+      ],
+      "place": "蜜柑島・夕景",
       "theme": {
         "sea": [
           "#3d5a73",
@@ -614,6 +672,224 @@
         "sky": [
           "#27355c",
           "#4a5a86"
+        ]
+      }
+    },
+    "mikan_orchard": {
+      "bgm": "explore",
+      "chapter": "第4章 蜜柑島――干潮の砂州",
+      "commands": [
+        {
+          "expression": "normal",
+          "label": "はなす：白石葵",
+          "lines": [
+            {
+              "bgm": "explore",
+              "expression": "normal",
+              "image": "img/scene/mikan_orchard.png",
+              "place": "蜜柑島・柑橘畑",
+              "speaker": "aoi",
+              "text": "「開発予定地は、もともと柑橘畑でした。補助金は土地の面積で決まるんです」"
+            },
+            "「面積が大きいほど、補助金も大きい。帳簿の二重計上と、同じ手口です」",
+            "「藤堂専務は今日、その土地の境界確認に立ち会うそうです」"
+          ],
+          "setFlag": "heard_land_deal",
+          "speaker": "aoi"
+        },
+        {
+          "bgm": "tension",
+          "giveItem": "stake_photo",
+          "hideIfFlag": "found_stake",
+          "label": "しらべる：開発予定地の境界杭",
+          "lines": [
+            "更地の四隅に、測量の境界杭が打たれていた。ピンクのテープが張り巡らされている。",
+            "一本の杭に触れると、ぐらりと揺れた。土はまだ柔らかく、杭の側面には真新しい傷があった。",
+            "（抜いて、打ち直した跡だ。境界を外へずらせば、土地の面積は水増しできる）",
+            "白石が杭と傷を写真に収めた。「境界杭の写真」を手に入れた。"
+          ],
+          "requiresFlag": "heard_land_deal",
+          "setFlag": "found_stake"
+        },
+        {
+          "expression": "normal",
+          "label": "はなす：藤堂誠一",
+          "lines": [
+            {
+              "bgm": "explore",
+              "expression": "normal",
+              "image": "img/scene/mikan_orchard.png",
+              "place": "蜜柑島・柑橘畑",
+              "speaker": "todo",
+              "text": "「刑事さんでしたか。島の未来のための開発です。何か問題でも？」"
+            },
+            "瀬戸内リゾート開発の専務、藤堂誠一。言葉は流暢だが、目が笑っていない。",
+            "「大西拓也さんが亡くなった夜ですか。私はこの蜜柑島にいましたよ」",
+            "「鉄浜島行きの最終フェリーは20時40分。それを逃せば、朝まで島から出られません」",
+            {
+              "expression": "angry",
+              "speaker": "todo",
+              "text": "「つまり私は、あの夜ドックには行けなかった。アリバイは完璧です」"
+            },
+            "（最終フェリー……。時刻表の上では、確かにそうだ）"
+          ],
+          "requiresFlag": "found_stake",
+          "setFlag": "heard_alibi",
+          "speaker": "todo"
+        },
+        {
+          "goto": "mikan_shore",
+          "label": "いどう：海岸へ",
+          "lines": [
+            {
+              "bgm": "explore",
+              "image": "img/scene/mikan_orchard.png",
+              "place": "蜜柑島・柑橘畑",
+              "speaker": null,
+              "text": "畑を下りて、海岸へ向かった。潮が引いていく音がする。"
+            }
+          ],
+          "requiresFlag": "heard_alibi"
+        },
+        {
+          "expression": "angry",
+          "goto": "chapter4_end",
+          "hideIfFlag": "confronted_todo",
+          "label": "はなす：藤堂誠一（アリバイについて）",
+          "lines": [
+            {
+              "bgm": "tension",
+              "expression": "normal",
+              "image": "img/scene/mikan_orchard.png",
+              "place": "蜜柑島・柑橘畑",
+              "speaker": "todo",
+              "text": "「まだ何か？　アリバイの話は終わったはずですが」"
+            },
+            "「最終フェリーは20時40分。だが、あの夜の干潮は23時12分でした」",
+            "「潮が引けば、蜜柑島と鉄浜島の間に砂州が現れる。歩いて渡れるんですよ、藤堂さん」",
+            {
+              "expression": "angry",
+              "speaker": "todo",
+              "text": "「……何を根拠に、そんなことを」"
+            },
+            "「潮見表と、岡部船長の証言です。あなたはあの夜、鉄浜島へ行けた」",
+            "藤堂はしばらく黙り、それから背を向けた。「証拠を持ってきなさい、刑事さん」",
+            "（アリバイは崩れた。あとは、澪の持つ帳簿の写しだ）"
+          ],
+          "requiresFlag": "sandbar_proof",
+          "setFlag": "confronted_todo",
+          "speaker": "todo"
+        }
+      ],
+      "image": "img/scene/mikan_orchard.png",
+      "lines": [
+        {
+          "bgm": "explore",
+          "image": "img/scene/mikan_orchard.png",
+          "place": "蜜柑島・柑橘畑",
+          "speaker": null,
+          "text": "蜜柑島。段々畑の柑橘が、夕方の光を受けて橙色に光っていた。"
+        },
+        "畑の一角だけ、木が切り払われて更地になっている。あれが開発予定地だ。",
+        "白石葵も同行している。今日、藤堂専務が土地取引の立ち会いに来るという。"
+      ],
+      "place": "蜜柑島・柑橘畑",
+      "theme": {
+        "sea": [
+          "#5a6e4a",
+          "#2e3d28"
+        ],
+        "sky": [
+          "#d9e2c8",
+          "#f2e3c2"
+        ]
+      }
+    },
+    "mikan_shore": {
+      "bgm": "explore",
+      "chapter": "第4章 蜜柑島――干潮の砂州",
+      "commands": [
+        {
+          "giveItem": "tide_table",
+          "hideIfFlag": "got_tide",
+          "label": "しらべる：潮見表",
+          "lines": [
+            "港の待合所に、潮見表が貼られていた。島の暮らしは、潮のリズムで回っている。",
+            "拓也が亡くなった夜を探す。干潮は――23時12分。",
+            "（最終フェリーは20時40分。だが干潮は、それより後だ）",
+            "「潮見表」を手に入れた。"
+          ],
+          "setFlag": "got_tide"
+        },
+        {
+          "label": "しらべる：砂州",
+          "lines": [
+            "砂州は濡れた砂の道になって、対岸の鉄浜島まで続いていた。",
+            "潮だまりに夕日が映り、座礁した小舟が傾いている。",
+            "（満潮なら海の底。だが干潮の数時間だけ、ここは道になる）"
+          ]
+        },
+        {
+          "bgm": "tension",
+          "expression": "serious",
+          "label": "はなす：岡部船長",
+          "lines": [
+            {
+              "bgm": "explore",
+              "expression": "normal",
+              "image": "img/scene/mikan_sandbar.png",
+              "place": "蜜柑島・海岸",
+              "speaker": "okabe",
+              "text": "「おう、刑事さん。潮見表なんか見て、どうした」"
+            },
+            "「船長、干潮のとき、この砂州は歩いて渡れるんですか」",
+            {
+              "expression": "serious",
+              "speaker": "okabe",
+              "text": "「渡れるよ。島のもんは昔から、潮が引けば歩いて鉄浜まで行く。40分もかからん」"
+            },
+            "「拓也が亡くなった夜、干潮は23時12分でした」",
+            "「……そうか。最終フェリーが出た後でも、人は島を渡れたわけだ」",
+            "（藤堂のアリバイは、時刻表の上だけのものだった）"
+          ],
+          "requiresItem": "tide_table",
+          "setFlag": "sandbar_proof",
+          "speaker": "okabe"
+        },
+        {
+          "goto": "mikan_orchard",
+          "label": "いどう：柑橘畑へ戻る",
+          "lines": [
+            {
+              "bgm": "explore",
+              "image": "img/scene/mikan_sandbar.png",
+              "place": "蜜柑島・海岸",
+              "speaker": null,
+              "text": "砂州を背に、柑橘畑へ戻った。"
+            }
+          ]
+        }
+      ],
+      "image": "img/scene/mikan_sandbar.png",
+      "lines": [
+        {
+          "bgm": "explore",
+          "image": "img/scene/mikan_sandbar.png",
+          "place": "蜜柑島・海岸",
+          "speaker": null,
+          "text": "海岸に出ると、潮が大きく引いていた。濡れた砂州が、海の向こうへ伸びている。"
+        },
+        "対岸には、鉄浜島の造船所のクレーンが見えた。"
+      ],
+      "place": "蜜柑島・海岸",
+      "theme": {
+        "sea": [
+          "#7a5a44",
+          "#33261e"
+        ],
+        "sky": [
+          "#e8a06a",
+          "#f6d9b0"
         ]
       }
     },

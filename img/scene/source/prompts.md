@@ -88,3 +88,27 @@ Generate a new wide 16:9 landscape background image in the same painterly semi-r
 
 - 生成時 2048 × 1152 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
 - 目視確認：人物なし、読める文字なし、神楽殿・太鼓・提灯・夜の海が見える
+
+## 10. img/scene/mikan_orchard.png — 蜜柑島・柑橘畑と開発予定地（第4章、2026-12-15生成）
+
+Antigravityクォータ枯渇中のためClaudeの画像生成で、既存風景画
+（minshuku.png）を画風参照として生成。
+
+```
+Generate a new wide 16:9 landscape background image in the same painterly semi-realistic illustration style as the reference image, like 1980s Japanese adventure game background art, muted colors: terraced mikan orange orchards on a sloping Japanese island hillside in late afternoon, rows of citrus trees heavy with orange fruit, stone retaining walls, a cleared flat development site at the edge of the orchard with wooden survey boundary stakes and pink survey tape, the Seto Inland Sea and layered islands visible beyond, quiet melancholic mood. No people, no text, no letters, no signs with writing, no watermark.
+```
+
+- 生成時 2048 × 1152 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+- 目視確認：人物なし、読める文字なし、段々畑の柑橘・更地・境界杭とピンクテープ・海が見える
+
+## 11. img/scene/mikan_sandbar.png — 蜜柑島・干潮の砂州（第4章、2026-12-15生成）
+
+Antigravityクォータ枯渇中のためClaudeの画像生成で、既存風景画
+（sunset.png）を画風参照として生成。
+
+```
+Generate a new wide 16:9 landscape background image in the same painterly semi-realistic illustration style as the reference image, like 1980s Japanese adventure game background art, muted colors: a narrow sandbar exposed at low tide in the Seto Inland Sea at dusk, wet sand and shallow tidal pools reflecting the orange evening sky, the sandbar stretching like a walkable path across the water toward a dark neighboring island with a shipyard crane silhouette, small fishing boats resting tilted on the mudflat, quiet suspenseful mood. No people, no text, no letters, no signs with writing, no watermark.
+```
+
+- 生成時 2048 × 1152 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+- 目視確認：人物なし、読める文字なし、砂州・潮だまり・傾いた小舟・対岸のクレーンが見える

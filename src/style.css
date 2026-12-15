@@ -125,17 +125,18 @@ body {
   object-fit: cover;
 }
 
-/* 人物: 風景の真ん中に上半身が大きく写るズーム表示（輪郭のはっきりした
+/* 人物: 風景の真ん中に顔が大きく写るズーム表示（輪郭のはっきりした
  * 透過切り抜き、ADR-0016／0017。端のフェードや影のぼかしは幽霊っぽく
- * なるため使わない）。腰上立ち絵を情景高さの135%で表示し、下33%分を
- * 情景の下へ逃がすことで、頭頂は情景上端付近・腰あたりが下端に来て、
- * 下半身は画面に写らない。 */
+ * なるため使わない）。腰上立ち絵を情景高さの176%（従来135%の約1.3倍）
+ * で表示し、下89%分を情景の下へ逃がす。顔の中心は素材高さの約15%位置
+ * にあるので、この配置で情景高さの約40%＝中央よりやや上に収まり、
+ * 頭頂は情景上端から約17%下で切れない。 */
 #portrait-box {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: -33%;
-  height: 135%;
+  bottom: -89%;
+  height: 176%;
   margin: 0;
   pointer-events: none;
 }
@@ -154,9 +155,9 @@ body {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  /* 人物ボックスの下33%（情景高さ比＝ボックス高さの24.4%）は情景の外に
+  /* 人物ボックスの下89%（情景高さ比＝ボックス高さの50.6%）は情景の外に
    * あるので、その分だけ上げて情景の下端から6pxの位置に置く */
-  bottom: calc(24.4% + 6px);
+  bottom: calc(50.6% + 6px);
   padding: 2px 10px;
   font-size: 12px;
   color: #e8e4d8;
@@ -527,9 +528,9 @@ input[type="range"].volume-range::-moz-range-thumb {
   #game-title { font-size: 18px; letter-spacing: 0.22em; }
   #chapter-label { flex-basis: 100%; order: 3; }
   #scene-view { height: 232px; }
-  /* スマホでもデスクトップと同じ上半身ズーム（135%／下へ33%）にする。
+  /* スマホでもデスクトップと同じ顔ズーム（176%／下へ89%）にする。
    * 場所ラベルは人物より手前に描かれるので文字は読める */
-  #portrait-box { height: 135%; bottom: -33%; }
+  #portrait-box { height: 176%; bottom: -89%; }
   #place-label { font-size: 15px; }
   #text-window {
     font-size: 15px;

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* 人物の風景前表示と表情切替（ADR-0012／0016）の検証:
- * - 人物が情景（scene-view）の真ん中に上半身ズームで写る
- *   （高さ135%、下33%は情景の外＝下半身は写らず、頭頂は上端付近）
+ * - 人物が情景（scene-view）の真ん中に顔ズームで写る
+ *   （高さ176%＝従来135%の約1.3倍、下89%は情景の外。顔中心は
+ *    素材高さの約15%位置なので情景の約40%＝中央やや上に収まる）
  * - 名前プレートも人物の中央にそろう
  * - 全表情画像に端のフェードがない（半透明ピクセルがわずか）
  * - speaker＋expression で表情画像が切り替わる（和子 normal→angry、岡部 serious）
@@ -137,6 +138,8 @@ async function main() {
           Math.max(br.top, lr.top)),
       // 人物ボックス上端と場所ラベル下端の差（スマホで頭と重ならない確認）
       labelBottomGap: br.top - lr.bottom,
+      // 顔中心の推定位置（素材高さの約15%）が情景高さの何%か
+      faceCenterRatio: ((br.top - sr.top) + br.height * 0.15) / sr.height,
       sceneWidth: sr.width,
       sceneHeight: sr.height,
       boxWidth: br.width,
@@ -216,12 +219,14 @@ async function main() {
     !info.hidden && info.src === "img/character/shinohara/normal.png" &&
     info.state.speaker === "shinohara" && info.state.expression === "normal",
     JSON.stringify(info.src));
-  check("人物が情景の真ん中に上半身ズームで写る",
+  check("人物が情景の真ん中に顔ズームで写る",
     info.inScene &&
-    // 高さ135%・下へ33%：下半身は情景の下に隠れ、頭頂は上端付近
-    Math.abs(info.heightRatio - 1.35) <= 0.02 &&
-    Math.abs(info.bottomGap + info.sceneHeight * 0.33) <= 2 &&
-    info.topGap >= -10 && info.topGap <= 6 &&
+    // 高さ176%・下へ89%：顔中心は情景の約40%（中央やや上）、頭頂は切れない
+    Math.abs(info.heightRatio - 1.76) <= 0.03 &&
+    Math.abs(info.bottomGap + info.sceneHeight * 0.89) <= 4 &&
+    info.topGap >= info.sceneHeight * 0.08 &&
+    info.topGap <= info.sceneHeight * 0.18 &&
+    info.faceCenterRatio >= 0.35 && info.faceCenterRatio <= 0.45 &&
     // 名前プレートは情景の下端から6pxの位置に残る
     Math.abs(info.nameBottomGap - 6) <= 2 &&
     Math.abs(info.centerOffset) <= 2 &&
@@ -229,6 +234,7 @@ async function main() {
     `bottomGap=${info.bottomGap} topGap=${info.topGap} ` +
     `nameBottomGap=${info.nameBottomGap} ` +
     `ratio=${info.heightRatio.toFixed(2)} ` +
+    `faceCenter=${(info.faceCenterRatio * 100).toFixed(1)}% ` +
     `centerOffset=${info.centerOffset.toFixed(1)} ` +
     `nameOffset=${info.nameCenterOffset.toFixed(1)}`);
   const exprSrcs = Object.values(data.characters)
@@ -306,16 +312,19 @@ async function main() {
     innerW: window.innerWidth,
   }));
   info = await portraitInfo();
-  check("スマホ幅で横スクロールなし・人物は情景の真ん中に上半身ズーム",
+  check("スマホ幅で横スクロールなし・人物は情景の真ん中に顔ズーム",
     mobile.scrollW <= mobile.innerW && info.inScene &&
-    Math.abs(info.heightRatio - 1.35) <= 0.02 &&
-    Math.abs(info.bottomGap + info.sceneHeight * 0.33) <= 2 &&
-    info.topGap >= -10 && info.topGap <= 6 &&
+    Math.abs(info.heightRatio - 1.76) <= 0.03 &&
+    Math.abs(info.bottomGap + info.sceneHeight * 0.89) <= 4 &&
+    info.topGap >= info.sceneHeight * 0.08 &&
+    info.topGap <= info.sceneHeight * 0.18 &&
+    info.faceCenterRatio >= 0.35 && info.faceCenterRatio <= 0.45 &&
     Math.abs(info.nameBottomGap - 6) <= 2 &&
     Math.abs(info.centerOffset) <= 2 && info.leftGap >= 0,
     `${JSON.stringify(mobile)} centerOffset=${info.centerOffset.toFixed(1)} ` +
     `left=${info.leftGap} topGap=${info.topGap} ` +
     `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} ` +
+    `faceCenter=${(info.faceCenterRatio * 100).toFixed(1)}% ` +
     `labelBottomGap=${info.labelBottomGap.toFixed(1)}`);
   await page.screenshot({ path: path.join(ROOT, "verify/28-expression-mobile.png") });
 

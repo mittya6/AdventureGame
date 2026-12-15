@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/* 第2章「鉄浜島――錆びたドック」の検証:
+ * ローカルサーバー＋ヘッドレスChromiumで第1章→第2章→章終了まで通し操作し、
+ * シーン遷移・フラグ・持ち物（日誌の破れたページ／署名簿の写し）・画像表示・
+ * BGM切り替え・詰みがないことを確認する。スクリーンショットは verify/20〜23。
+ * 実行: NODE_PATH=/tmp/setouchi-verify/node_modules node tools/verify-chapter2.js */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright-core");
+
+const ROOT = path.dirname(__dirname);
+const EXE = process.env.CHROMIUM_EXE ||
+  path.join(process.env.HOME,
+    ".cache/ms-playwright/chromium_headless_shell-1259/" +
+    "chrome-headless-shell-linux64/chrome-headless-shell");
+const MIME = { ".html": "text/html", ".js": "text/javascript",
+  ".css": "text/css", ".json": "application/json", ".png": "image/png",
+  ".ogg": "audio/ogg", ".mid": "audio/midi" };
+
+let pass = 0, fail = 0;
+function check(name, ok, extra) {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? " " + extra : ""}`);
+  if (ok) pass += 1; else fail += 1;
+}
+
+async function main() {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split("?")[0]);
+    const file = path.join(ROOT, url === "/" ? "index.html" : url);
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+      res.end(data);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+
+  const browser = await chromium.launch({
+    executablePath: EXE,
+    args: ["--autoplay-policy=no-user-gesture-required"],
+  });
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 980 } })).newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const bad = [];
+  page.on("response", (r) => { if (r.status() >= 400) bad.push(r.url()); });
+
+  const game = () => page.evaluate(() => window.__gameState());
+  const bgm = () => page.evaluate(() => window.__bgmState());
+  const clickCmd = async (labelPart) => {
+    const btns = page.locator("#command-menu button");
+    for (let i = 0; i < await btns.count(); i += 1) {
+      if ((await btns.nth(i).textContent()).includes(labelPart)) {
+        await btns.nth(i).click();
+        await page.waitForTimeout(350);
+        return true;
+      }
+    }
+    return false;
+  };
+  const waitText = () => page.waitForFunction(() => {
+    const s = window.__gameState();
+    return s.textShown === s.textFull;
+  }, null, { timeout: 20000 });
+  const shot = (name) => page.screenshot({ path: path.join(ROOT, "verify", name) });
+  const imgSrc = () => page.evaluate(() =>
+    document.getElementById("scene-image").getAttribute("src"));
+
+  await page.goto(url);
+  await page.waitForTimeout(600);
+  await page.click("#start-button");
+  await page.waitForTimeout(400);
+
+  // 第1章を最速で抜ける
+  check("ch1 ferry->port", await clickCmd("潮見島に到着する"));
+  check("ch1 port->minshuku", await clickCmd("民宿「みやけ」へ"));
+  check("ch1 talk kazuko", await clickCmd("はなす：和子"));
+  check("ch1 room ticket", await clickCmd("澪の部屋"));
+  check("ch1 show ticket", await clickCmd("半券を見せる"));
+  await waitText();
+  check("at chapter1_end", (await game()).sceneId === "chapter1_end");
+
+  // 第2章へ
+  check("goto chapter2", await clickCmd("鉄浜島へ（第2章へ）"));
+  await waitText();
+  let s = await game();
+  check("at tetsuhama_port", s.sceneId === "tetsuhama_port", s.sceneId);
+  check("tetsuhama image", (await imgSrc() || "").includes("tetsuhama_port"));
+  check("bgm explore", (await bgm()).desired === "explore");
+  await shot("20-ch2-tetsuhama-port.png");
+
+  check("talk okabe ch2", await clickCmd("はなす：岡部船長"));
+  check("goto dock", await clickCmd("鉄浜造船所へ"));
+  await waitText();
+  check("at dock", (await game()).sceneId === "dock");
+  check("dock image", (await imgSrc() || "").includes("dock.png"));
+  await shot("21-ch2-dock.png");
+  check("check dock bottom", await clickCmd("ドックの底"));
+  check("talk kubota", await clickCmd("はなす：久保田源三"));
+  check("office notice", await clickCmd("事務所の掲示"));
+  s = await game();
+  check("land sale flag", s.flags.includes("saw_land_sale"));
+
+  check("goto takuya room", await clickCmd("拓也の下宿へ"));
+  await waitText();
+  check("at takuya_room", (await game()).sceneId === "takuya_room");
+  check("room image", (await imgSrc() || "").includes("takuya_room"));
+  await shot("22-ch2-takuya-room.png");
+  check("desk diary", await clickCmd("机の引き出し"));
+  s = await game();
+  check("got diary_page", s.items.includes("diary_page"));
+  check("bgm tension on diary", (await bgm()).desired === "tension");
+  check("closet signature", await clickCmd("押し入れ"));
+  s = await game();
+  check("got signature_copy", s.items.includes("signature_copy"));
+  check("talk landlady", await clickCmd("はなす：大家"));
+
+  check("back to dock", await clickCmd("造船所へ戻る"));
+  check("show signature to kubota", await clickCmd("署名簿を見せる"));
+  await waitText();
+  s = await game();
+  check("at chapter2_end", s.sceneId === "chapter2_end", s.sceneId);
+  check("bgm ending", (await bgm()).desired === "ending");
+  check("chapter2 end text", s.textFull.includes("神楽島"));
+  await shot("23-ch2-end.png");
+
+  // 章終了から自由移動できる（詰みなし）
+  check("free walk back", await clickCmd("港へ戻る（自由に歩く）"));
+  check("back at tetsuhama_port", (await game()).sceneId === "tetsuhama_port");
+
+  check("no JS errors", errors.length === 0, errors.join(" | "));
+  check("no HTTP errors", bad.length === 0, bad.join(" | "));
+
+  console.log(`\nPASS ${pass} / FAIL ${fail}`);
+  await browser.close();
+  server.close();
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

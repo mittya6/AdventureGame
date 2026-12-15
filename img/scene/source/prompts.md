@@ -40,3 +40,27 @@ sunset over the Seto Inland Sea, silhouettes of layered islands in orange and pu
 ```
 
 - サイズ: 1344 × 756 px / 1,160,040 bytes
+
+## 5. img/scene/tetsuhama_port.png — 鉄浜島の港と造船所（第2章、2026-12-15生成）
+
+```
+small quiet harbor of a Japanese shipbuilding island, rusty shipyard cranes and a large dry dock visible across the water, old workers' houses, overcast late afternoon light, melancholic mood of a closing shipyard, wide landscape composition, painterly semi-realistic illustration style like 1980s Japanese adventure game background art, muted colors, no people, no text, no letters, no signs with writing, no watermark
+```
+
+- 生成時 1344 × 756 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+
+## 6. img/scene/dock.png — 鉄浜造船所のドック（第2章、2026-12-15生成）
+
+```
+interior view of an old rusty dry dock in a Japanese shipyard, massive rusted steel walls, a gantry crane overhead, scaffolding, puddles reflecting grey sky, abandoned and silent, late afternoon, wide landscape composition, painterly semi-realistic illustration style like 1980s Japanese adventure game background art, muted colors, no people, no text, no letters, no signs with writing, no watermark
+```
+
+- 生成時 1344 × 756 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+
+## 7. img/scene/takuya_room.png — 拓也の下宿（第2章、2026-12-15生成）
+
+```
+small modest Japanese worker's apartment room interior, low table, futon folded in corner, work clothes hanging, desk with notebooks, window with view of shipyard cranes and sea, soft evening light, lived-in and lonely, wide landscape composition, painterly semi-realistic illustration style like 1980s Japanese adventure game background art, muted colors, no people, no text, no letters, no signs with writing, no watermark
+```
+
+- 生成時 1344 × 756 px、表示用に 1008 × 567 px へリサイズ・減色圧縮

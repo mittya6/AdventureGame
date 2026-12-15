@@ -1,18 +1,83 @@
 {
+  "characters": {
+    "aoi": {
+      "image": "img/character/aoi.png",
+      "name": "白石葵"
+    },
+    "kazuko": {
+      "image": "img/character/kazuko.png",
+      "name": "三宅和子"
+    },
+    "kubota": {
+      "image": "img/character/kubota.png",
+      "name": "久保田源三"
+    },
+    "mio": {
+      "image": "img/character/mio.png",
+      "name": "三宅澪"
+    },
+    "okabe": {
+      "image": "img/character/okabe.png",
+      "name": "岡部茂"
+    },
+    "shinohara": {
+      "image": "img/character/shinohara.png",
+      "name": "篠原圭"
+    },
+    "todo": {
+      "image": "img/character/todo.png",
+      "name": "藤堂誠一"
+    }
+  },
   "items": {
+    "diary_page": {
+      "desc": "拓也の作業日誌から破り取られたページの切れ端。端に「澪に預けた。あとは頼む」と走り書きがある。本文は破れて読めない。",
+      "name": "拓也の作業日誌の破れたページ"
+    },
     "letter": {
       "desc": "「娘の澪が帰省中に姿を消しました。警察は家出だと言って取り合ってくれません」――民宿を営む三宅和子からの相談の手紙。",
       "name": "和子からの手紙"
+    },
+    "signature_copy": {
+      "desc": "鉄浜造船所の閉鎖反対署名簿の写し。工員や島の人々の名前がびっしり並ぶ。事故当夜、拓也が持っていたはずの資料だ。",
+      "name": "閉鎖反対署名簿の写し"
     },
     "ticket": {
       "desc": "澪の部屋の引き出しにあった半券。日付は、澪が島を出たとされる日の「前日」になっている。おかしい。",
       "name": "フェリーの半券"
     }
   },
+  "music": {
+    "ending": {
+      "name": "夕凪",
+      "src": "audio/ending.ogg"
+    },
+    "explore": {
+      "name": "島の昼下がり",
+      "src": "audio/explore.ogg"
+    },
+    "tension": {
+      "name": "潮の底",
+      "src": "audio/tension.ogg"
+    },
+    "title": {
+      "name": "澪標",
+      "src": "audio/title.ogg"
+    }
+  },
   "scenes": {
     "chapter1_end": {
+      "bgm": "ending",
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
+        {
+          "goto": "tetsuhama_port",
+          "label": "いどう：鉄浜島へ（第2章へ）",
+          "lines": [
+            "翌朝、篠原は岡部船長のフェリーで鉄浜島へ渡った。",
+            "海の向こうに、錆びたクレーンの群れが見えてくる。"
+          ]
+        },
         {
           "goto": "port",
           "label": "いどう：港へ戻る（自由に歩く）",
@@ -21,10 +86,11 @@
           ]
         }
       ],
+      "image": "img/scene/sunset.png",
       "lines": [
         "第1章「潮見島――半券の日付」　ここまで。",
         "澪はフェリーに乗っていない。では、どこへ消えたのか。",
-        "次章「鉄浜島――錆びたドック」へつづく（未実装）。"
+        "鍵は、澪の帰省直前に「事故」で亡くなった幼馴染・大西拓也にある気がする。拓也が働いていた鉄浜島の造船所へ向かおう。"
       ],
       "place": "潮見島・夕景",
       "theme": {
@@ -36,11 +102,119 @@
           "#d97b5a",
           "#f2c99b"
         ]
-      },
+      }
+    },
+    "chapter2_end": {
+      "bgm": "ending",
+      "chapter": "第2章 鉄浜島――錆びたドック",
+      "commands": [
+        {
+          "goto": "tetsuhama_port",
+          "label": "いどう：港へ戻る（自由に歩く）",
+          "lines": [
+            "港へ戻った。もう少し島を歩いてみよう。"
+          ]
+        }
+      ],
       "image": "img/scene/sunset.png",
-      "bgm": "ending"
+      "lines": [
+        "第2章「鉄浜島――錆びたドック」　ここまで。",
+        "拓也の死は、ただの事故ではない。澪は帳簿の写しを預かって、身を隠している。",
+        "次は神楽島。秋祭りの人混みの中で、白石記者と合流しよう。",
+        "次章「神楽島――祭りの太鼓」へつづく（未実装）。"
+      ],
+      "place": "鉄浜島・夕景",
+      "theme": {
+        "sea": [
+          "#3d5a73",
+          "#1c2f42"
+        ],
+        "sky": [
+          "#d97b5a",
+          "#f2c99b"
+        ]
+      }
+    },
+    "dock": {
+      "bgm": "explore",
+      "chapter": "第2章 鉄浜島――錆びたドック",
+      "commands": [
+        {
+          "label": "しらべる：ドックの底",
+          "lines": [
+            "ドックの底に下りてみる。足場板、鎖、木箱。転落したという場所に、花が供えられていた。",
+            "（夜、ここで作業する理由があったのか？　閉鎖が決まった造船所で、残業の記録もないというのに）",
+            "足場の手すりには、新しい傷があった。何かが強くぶつかったような、真新しい鉄の色。"
+          ],
+          "setFlag": "checked_dock"
+        },
+        {
+          "label": "はなす：久保田源三",
+          "lines": [
+            "「あんたが和子さんの言っとった刑事か。わしは久保田源三。昔ここの所長をしとった」",
+            "源三はドックを見下ろして言った。",
+            "「拓也はいい工員だった。閉鎖反対の署名を集めて、島に残る道を探しとった」",
+            "「だがな、土地の売却話が進んでからは、署名の資料も、拓也の遺品から消えとる。……おかしいと思わんか」"
+          ],
+          "setFlag": "talked_kubota_ch2",
+          "speaker": "kubota"
+        },
+        {
+          "label": "しらべる：事務所の掲示",
+          "lines": [
+            "事務所の掲示板に、土地売却の説明資料が貼ってあった。売却先は「瀬戸内リゾート開発」。",
+            "補助金の交付決定通知の写しもあった。金額の桁が、閉鎖する造船所の規模に合わないほど大きい。",
+            "（補助金は、誰の懐に入ったんだ……？）"
+          ],
+          "requiresFlag": "talked_kubota_ch2",
+          "setFlag": "saw_land_sale"
+        },
+        {
+          "goto": "chapter2_end",
+          "label": "はなす：久保田源三（署名簿を見せる）",
+          "lines": [
+            "「源三さん、署名簿の写しが拓也の部屋に隠されていました。日誌には『澪に預けた』と」",
+            "源三は長い間黙って、ドックを見ていた。",
+            "「……拓也は、補助金の帳簿の写しを手に入れとったんじゃ。澪ちゃんは、それを預かって消えた」",
+            "「神楽島の祭りに、地元紙の白石という記者が来る。澪ちゃんは、その子に渡すつもりだったんかもしれん」"
+          ],
+          "requiresItem": "signature_copy",
+          "speaker": "kubota"
+        },
+        {
+          "goto": "takuya_room",
+          "label": "いどう：拓也の下宿へ",
+          "lines": [
+            "造船所を出て、拓也の下宿へ向かった。"
+          ]
+        },
+        {
+          "goto": "tetsuhama_port",
+          "label": "いどう：港へ戻る",
+          "lines": [
+            "港へ戻った。"
+          ]
+        }
+      ],
+      "image": "img/scene/dock.png",
+      "lines": [
+        "巨大なドックが、船のいないまま口を開けている。壁は錆び、底には水たまり。",
+        "大西拓也はここで、作業中の転落事故で亡くなったとされている。"
+      ],
+      "place": "鉄浜造船所・ドック",
+      "theme": {
+        "sea": [
+          "#4a5d63",
+          "#2a383d"
+        ],
+        "sky": [
+          "#8fa3ad",
+          "#d8d5c8"
+        ]
+      }
     },
     "ferry": {
+      "bgm": "title",
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
@@ -70,12 +244,14 @@
           ]
         }
       ],
+      "image": "img/scene/ferry.png",
       "lines": [
         "瀬戸内の海は、思っていたより穏やかだった。",
         "警視庁捜査一課、篠原圭。38歳。休暇を取って、島へ向かうフェリーに乗っている。",
         "きっかけは一通の手紙だった。東京で看護師をしている三宅澪、24歳が、故郷の潮見島へ帰省した翌日に姿を消したという。"
       ],
       "place": "フェリー「しおかぜ」甲板",
+      "speaker": "shinohara",
       "theme": {
         "sea": [
           "#2e6f8e",
@@ -85,12 +261,10 @@
           "#7fb2d9",
           "#e8f3f8"
         ]
-      },
-      "image": "img/scene/ferry.png",
-      "bgm": "title",
-      "speaker": "shinohara"
+      }
     },
     "minshuku": {
+      "bgm": "explore",
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
@@ -105,6 +279,7 @@
           "speaker": "kazuko"
         },
         {
+          "bgm": "tension",
           "giveItem": "ticket",
           "hideIfFlag": "found_ticket",
           "label": "しらべる：澪の部屋",
@@ -116,8 +291,7 @@
             "を手に入れた。"
           ],
           "requiresFlag": "talked_kazuko",
-          "setFlag": "found_ticket",
-          "bgm": "tension"
+          "setFlag": "found_ticket"
         },
         {
           "goto": "chapter1_end",
@@ -140,11 +314,13 @@
           ]
         }
       ],
+      "image": "img/scene/minshuku.png",
       "lines": [
         "民宿「みやけ」。玄関先に、干した魚と、植木鉢の花。",
         "女将の三宅和子が出迎えた。澪の母親だ。"
       ],
       "place": "民宿「みやけ」",
+      "speaker": "kazuko",
       "theme": {
         "sea": [
           "#4a7d94",
@@ -154,12 +330,10 @@
           "#e8b07d",
           "#f7e3c3"
         ]
-      },
-      "image": "img/scene/minshuku.png",
-      "bgm": "explore",
-      "speaker": "kazuko"
+      }
     },
     "port": {
+      "bgm": "explore",
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
@@ -199,6 +373,7 @@
           ]
         }
       ],
+      "image": "img/scene/port.png",
       "lines": [
         "潮見島の港。潮の匂いと、魚市場の喧騒。迎えの車も、タクシーもいない。",
         "澪は帰省の翌日、ここからフェリーに乗って島を出たことになっている。"
@@ -213,46 +388,134 @@
           "#8fc3e4",
           "#f2ecd8"
         ]
-      },
-      "image": "img/scene/port.png",
-      "bgm": "explore"
+      }
+    },
+    "takuya_room": {
+      "bgm": "explore",
+      "chapter": "第2章 鉄浜島――錆びたドック",
+      "commands": [
+        {
+          "bgm": "tension",
+          "giveItem": "diary_page",
+          "hideIfFlag": "found_diary",
+          "label": "しらべる：机の引き出し",
+          "lines": [
+            "引き出しの奥に、作業日誌があった。最後の数ページが、乱暴に破り取られている。",
+            "かろうじて残った切れ端に、走り書きがあった。",
+            "「澪に預けた。あとは頼む」",
+            "（澪に、何を預けたんだ……？）"
+          ],
+          "setFlag": "found_diary"
+        },
+        {
+          "giveItem": "signature_copy",
+          "hideIfFlag": "found_signature",
+          "label": "しらべる：押し入れ",
+          "lines": [
+            "押し入れの布団の下に、封筒が隠されていた。",
+            "中身は、造船所の閉鎖反対署名簿の写しだった。工員や島の人々の名前が、びっしり並んでいる。",
+            "（事故当夜、拓也が持っていたはずの資料だ。遺品にないはずのものが、ここにある）",
+            "拓也は署名簿を守ろうとして、写しを隠していたのだ。"
+          ],
+          "requiresFlag": "found_diary",
+          "setFlag": "found_signature"
+        },
+        {
+          "label": "はなす：大家",
+          "lines": [
+            "大家の老婆は、湯呑みを手に言った。",
+            "「拓也さんはね、事故の前の晩、誰かと電話で言い合ってましたよ。『帳簿のことは、澪には関係ない』って」",
+            "「帳簿……ですか」",
+            "「ええ。何のことかは、あたしには分かりませんけどね」"
+          ]
+        },
+        {
+          "goto": "dock",
+          "label": "いどう：造船所へ戻る",
+          "lines": [
+            "下宿を出て、造船所へ戻った。"
+          ]
+        },
+        {
+          "goto": "tetsuhama_port",
+          "label": "いどう：港へ戻る",
+          "lines": [
+            "港へ戻った。"
+          ]
+        }
+      ],
+      "image": "img/scene/takuya_room.png",
+      "lines": [
+        "大家の許可を得て、拓也の部屋に入った。畳の部屋に、作業服と、窓の外のクレーン。",
+        "遺品はほとんど片付けられていたが、机の引き出しだけが手つかずだった。"
+      ],
+      "place": "拓也の下宿",
+      "theme": {
+        "sea": [
+          "#5d7d8c",
+          "#33505e"
+        ],
+        "sky": [
+          "#c9a37e",
+          "#f0ddba"
+        ]
+      }
+    },
+    "tetsuhama_port": {
+      "bgm": "explore",
+      "chapter": "第2章 鉄浜島――錆びたドック",
+      "commands": [
+        {
+          "label": "はなす：岡部船長",
+          "lines": [
+            "「拓也くんの事故か……。あの晩は、風も波も穏やかだったよ」",
+            "岡部船長はクレーンを見上げた。",
+            "「あの子は閉鎖反対の署名を集めて回っとった。澪ちゃんが帰ってきたら、力になってくれる言うてな」",
+            "「事故の知らせを聞いたとき、澪ちゃんは真っ青な顔でこの港に立っとった。……それから数日して、消えた」"
+          ],
+          "setFlag": "heard_okabe_ch2",
+          "speaker": "okabe"
+        },
+        {
+          "label": "しらべる：港の掲示板",
+          "lines": [
+            "造船所の閉鎖を知らせる貼り紙。求人のチラシ。引っ越し業者の広告。",
+            "「鉄浜造船所跡地、再開発計画説明会」――主催は「瀬戸内リゾート開発」。",
+            "（造船所の土地が、リゾート開発に……？）"
+          ]
+        },
+        {
+          "goto": "dock",
+          "label": "いどう：鉄浜造船所へ",
+          "lines": [
+            "錆びた門をくぐると、油と鉄の匂いがした。"
+          ]
+        },
+        {
+          "goto": "takuya_room",
+          "label": "いどう：拓也の下宿へ",
+          "lines": [
+            "港から歩いて数分。拓也が暮らしていた下宿は、坂の途中にあった。"
+          ]
+        }
+      ],
+      "image": "img/scene/tetsuhama_port.png",
+      "lines": [
+        "鉄浜島。造船所の島だ。港の向こうに、錆びたクレーンとドックが並んでいる。",
+        "来春の閉鎖が決まり、工員たちは少しずつ島を去っているという。港は、潮見島よりずっと静かだった。"
+      ],
+      "place": "鉄浜島・港",
+      "theme": {
+        "sea": [
+          "#3f6b7d",
+          "#223f4d"
+        ],
+        "sky": [
+          "#9db3c0",
+          "#e3e6dd"
+        ]
+      }
     }
   },
-  "startScene": "ferry",
-  "music": {
-    "title": { "name": "澪標", "src": "audio/title.ogg" },
-    "explore": { "name": "島の昼下がり", "src": "audio/explore.ogg" },
-    "tension": { "name": "潮の底", "src": "audio/tension.ogg" },
-    "ending": { "name": "夕凪", "src": "audio/ending.ogg" }
-  },
-  "characters": {
-    "shinohara": {
-      "name": "篠原圭",
-      "image": "img/character/shinohara.png"
-    },
-    "mio": {
-      "name": "三宅澪",
-      "image": "img/character/mio.png"
-    },
-    "kazuko": {
-      "name": "三宅和子",
-      "image": "img/character/kazuko.png"
-    },
-    "okabe": {
-      "name": "岡部茂",
-      "image": "img/character/okabe.png"
-    },
-    "aoi": {
-      "name": "白石葵",
-      "image": "img/character/aoi.png"
-    },
-    "todo": {
-      "name": "藤堂誠一",
-      "image": "img/character/todo.png"
-    },
-    "kubota": {
-      "name": "久保田源三",
-      "image": "img/character/kubota.png"
-    }
-  }
+  "startScene": "ferry"
 }

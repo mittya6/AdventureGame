@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* 人物の風景前表示と表情切替（ADR-0012／0016）の検証:
- * - 人物が情景（scene-view）の真ん中に重なって立ち、下端が情景の下端にそろう
+ * - 人物が情景（scene-view）の真ん中に上半身ズームで写る
+ *   （高さ135%、下33%は情景の外＝下半身は写らず、頭頂は上端付近）
  * - 名前プレートも人物の中央にそろう
  * - 全表情画像に端のフェードがない（半透明ピクセルがわずか）
  * - speaker＋expression で表情画像が切り替わる（和子 normal→angry、岡部 serious）
@@ -122,6 +123,8 @@ async function main() {
       src: img.getAttribute("src"),
       inScene: scene.contains(box),
       bottomGap: Math.round(sr.bottom - br.bottom),
+      topGap: Math.round(br.top - sr.top),
+      nameBottomGap: Math.round(sr.bottom - nr.bottom),
       heightRatio: br.height / sr.height,
       leftGap: Math.round(br.left - sr.left),
       // 人物・名前プレートの中心と情景中心のずれ（中央表示の確認）
@@ -213,11 +216,19 @@ async function main() {
     !info.hidden && info.src === "img/character/shinohara/normal.png" &&
     info.state.speaker === "shinohara" && info.state.expression === "normal",
     JSON.stringify(info.src));
-  check("人物が情景の真ん中に重なり下端がそろう",
-    info.inScene && Math.abs(info.bottomGap) <= 2 &&
-    info.heightRatio > 0.85 && Math.abs(info.centerOffset) <= 2 &&
+  check("人物が情景の真ん中に上半身ズームで写る",
+    info.inScene &&
+    // 高さ135%・下へ33%：下半身は情景の下に隠れ、頭頂は上端付近
+    Math.abs(info.heightRatio - 1.35) <= 0.02 &&
+    Math.abs(info.bottomGap + info.sceneHeight * 0.33) <= 2 &&
+    info.topGap >= -10 && info.topGap <= 6 &&
+    // 名前プレートは情景の下端から6pxの位置に残る
+    Math.abs(info.nameBottomGap - 6) <= 2 &&
+    Math.abs(info.centerOffset) <= 2 &&
     Math.abs(info.nameCenterOffset) <= 2,
-    `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} ` +
+    `bottomGap=${info.bottomGap} topGap=${info.topGap} ` +
+    `nameBottomGap=${info.nameBottomGap} ` +
+    `ratio=${info.heightRatio.toFixed(2)} ` +
     `centerOffset=${info.centerOffset.toFixed(1)} ` +
     `nameOffset=${info.nameCenterOffset.toFixed(1)}`);
   const exprSrcs = Object.values(data.characters)
@@ -295,14 +306,17 @@ async function main() {
     innerW: window.innerWidth,
   }));
   info = await portraitInfo();
-  check("スマホ幅で横スクロールなし・人物は情景の真ん中",
+  check("スマホ幅で横スクロールなし・人物は情景の真ん中に上半身ズーム",
     mobile.scrollW <= mobile.innerW && info.inScene &&
-    Math.abs(info.bottomGap) <= 2 && Math.abs(info.centerOffset) <= 2 &&
-    // 座布団グラデーションの下側padding分（約22px）の重なりは許容し、
-    // ラベル文字自体が頭より上に収まることを見る
-    info.leftGap >= 0 && info.labelBottomGap >= -24,
+    Math.abs(info.heightRatio - 1.35) <= 0.02 &&
+    Math.abs(info.bottomGap + info.sceneHeight * 0.33) <= 2 &&
+    info.topGap >= -10 && info.topGap <= 6 &&
+    Math.abs(info.nameBottomGap - 6) <= 2 &&
+    Math.abs(info.centerOffset) <= 2 && info.leftGap >= 0,
     `${JSON.stringify(mobile)} centerOffset=${info.centerOffset.toFixed(1)} ` +
-    `left=${info.leftGap} labelBottomGap=${info.labelBottomGap.toFixed(1)}`);
+    `left=${info.leftGap} topGap=${info.topGap} ` +
+    `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} ` +
+    `labelBottomGap=${info.labelBottomGap.toFixed(1)}`);
   await page.screenshot({ path: path.join(ROOT, "verify/28-expression-mobile.png") });
 
   check("JSエラーなし", errors.length === 0, errors.join(" | "));

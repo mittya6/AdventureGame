@@ -253,3 +253,13 @@
 - 修正：chapter1_end〜chapter4_end の「いどう：○○へ戻る（自由に歩く）」コマンドを削除し、「いどう：○○へ（第N章へ）」一択にした。自動追加の「もちもの」も章終了では出さないよう、シーンの `hideItemsCommand: true` をエンジンが見る汎用仕組みを追加。最終章エンディング（chapter5_end）は自由移動をなくし「最初から遊ぶ」一択にし、コマンドの `restart: true` でフラグ・持ち物・既読・バックログを初期化して開始シーンへ戻るようにした（セーブスロットは残す）。章の中の往復は従来どおり。
 - 検証：verify-chapter2〜5 に各章終了後のコマンドが次章（最終章は「最初から遊ぶ」）一択である確認を追加。verify-chapter2 には章終了直後のセーブ→次章へ進む→ロードで章終了に戻る→再び次章へ進める確認、verify-chapter5 にはエンディングから最初に戻り進行状態が初期化され「もちもの」が戻る確認も追加。全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 作画を宮本崇風に作り直し
+
+- 安田承認（見本提示後「作り直してみて。キャラクターは今まで通り中央に表示」）。ADR-0022。
+- 全キャラクター8人×表情3種と全背景13枚を宮本崇風（緻密な描き込み、写実寄り、水彩＋細密線画）で作り直し。設定・服装・髪型・年齢感、背景の場所・構図・時間帯は維持。生成はClaudeの画像生成（旧素材＋見本を参照。Antigravityクォータ枯渇のため）。
+- 旧素材一式は `materials/pre-miyamoto-2026-12-15/`（img・waist-sheets・character-sheets）に退避。新シートは `materials/waist-sheets/` に置き `tools/make_expression_cutouts.py`（rembg）で切り抜き。背景原画は `materials/miyamoto-scenes/*.webp`、表示用1008×567リサイズ・減色（shiomi_festival原画のみ3:2のため中央クロップ）。旧ポートレート `img/character/<name>.png` も新画風で作り直し。
+- 表示仕様は変更なし（中央・顔中央やや上・ズーム176%）。スクリーンショット verify/26（岡部・港）・44（澪・祭りの通り）で中央表示と画風統一を目視確認。人物24点・背景13点の接触シートでも目視確認（背景に人物・読める文字なし）。
+- 検証：全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。
+- パッケージ画像とキャラクター設定画は今回対象外（旧画風のまま）。
+- git pushは未実施（親が実施）。

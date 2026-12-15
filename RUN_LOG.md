@@ -156,3 +156,12 @@
 - READMEの操作説明も更新。
 - 検証：verify-text-paging に無効化の確認を追加し32項目PASS（送り中・タイプライター中・最終ページ表示途中の全コマンド無効、無効クリックと矢印キーで実行・選択移動しない、表示後に有効化して実行できる、システムメニューは有効）。既存検証のコマンドクリックを「実行前にメッセージを読み切る」前提に更新（verify-ui／verify-music／verify-chapter2／verify-staged-background の clickCmd）し、回帰すべてPASS：verify-ui 27／verify-music 22／verify-chapter2 36／verify-image-order 11／verify-expression 12／verify-staged-background 56、JS/HTTPエラーなし。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 岡部茂の人物画像の見切れを修正
+
+- 安田指摘：岡部さんの画像が左端で見切れている。他の人物と同じように顔が全て表示されるようにしてほしい。
+- 原因：切り抜き自体は顔・帽子全体があったが、岡部は帽子が広く、切り抜き画像の左右端に帽子が張り付いていたため、風景左端で切れて見えていた。
+- 修正：`img/character/okabe/` の表情3枚（normal/smile/serious）に透明余白（左右44px・上22px）を足して高さ560pxに揃え直し、表示時に帽子・顔全体が画面内へ収まるようにした。生成スクリプト `tools/make_expression_cutouts.py` にも同じ余白処理と、岡部の切り出し範囲の拡大を入れた（再生成時も再発しない）。
+- 他の7人（24枚全表情のコンタクトシート）も確認：顔・頭部が切れているものはなし（肩・胴の端が画像端に触れるものはあるが、風景前表示として自然な範囲）。
+- 検証：verify-expression 12項目PASS、スクリーンショット verify/26 で帽子全体が画面内に収まることを目視確認。回帰 verify-ui 27／verify-chapter2 36／verify-image-order 11、すべてPASS／FAIL 0、JSエラーなし。
+- git pushは未実施（親が実施）。

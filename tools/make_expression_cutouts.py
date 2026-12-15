@@ -39,9 +39,10 @@ BOXES = {
     "mio": [("smile", (.295, .17, .51, .67)),
             ("sad", (.535, .17, .75, .67)),
             ("surprised", (.775, .17, .995, .67))],
-    "okabe": [("normal", (.285, .08, .515, .72)),
-              ("smile", (.535, .08, .765, .72)),
-              ("serious", (.785, .08, 1.0, .72))],
+    # 岡部は帽子が広いので切り出しを広めに取る（隣の写り込みは成分除去で落とす）
+    "okabe": [("normal", (.27, .06, .53, .72)),
+              ("smile", (.52, .06, .78, .72)),
+              ("serious", (.77, .06, 1.0, .72))],
     "takuya": [("smile", (.285, .20, .515, .78)),
                ("serious", (.535, .20, .76, .78)),
                ("sad", (.78, .20, 1.0, .78))],
@@ -107,6 +108,12 @@ def main():
             bbox = img.getbbox()
             if bbox:
                 img = img.crop(bbox)
+            # 透明余白を足す。帽子など幅の広い部分が画像端に張り付くと、
+            # 風景の左端で切れて見えるため（岡部で発生、2026-12-15）
+            padded = Image.new("RGBA", (img.width + 88, img.height + 22),
+                               (0, 0, 0, 0))
+            padded.paste(img, (44, 22), img)
+            img = padded
             if img.height != TARGET_HEIGHT:
                 new_w = round(img.width * TARGET_HEIGHT / img.height)
                 img = img.resize((new_w, TARGET_HEIGHT), Image.LANCZOS)

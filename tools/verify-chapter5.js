@@ -74,6 +74,15 @@ async function main() {
     }
     return false;
   };
+  const commandLabels = async () => page.evaluate(() =>
+    [...document.querySelectorAll("#command-menu button")]
+      .map((b) => b.textContent.replace("✓", "").trim()));
+  // 章終了後は自由移動なし・次章（最終章は最初から）一択（もちものも出ない）
+  const checkOnlyCommand = async (name, label) => {
+    await finishMessage();
+    const labels = await commandLabels();
+    check(name, labels.length === 1 && labels[0] === label, labels.join(" | "));
+  };
   const waitText = async () => {
     for (let i = 0; i < 10; i += 1) {
       await page.waitForFunction(() => {
@@ -102,7 +111,7 @@ async function main() {
   check("ch1 show ticket", await clickCmd("半券を見せる"));
   await waitText();
   check("at chapter1_end", (await game()).sceneId === "chapter1_end");
-
+  await checkOnlyCommand("chapter1_end only next command", "いどう：鉄浜島へ（第2章へ）");
   // 第2章を最速で抜ける
   check("goto chapter2", await clickCmd("鉄浜島へ（第2章へ）"));
   await waitText();
@@ -117,7 +126,7 @@ async function main() {
   check("show signature to kubota", await clickCmd("署名簿を見せる"));
   await waitText();
   check("at chapter2_end", (await game()).sceneId === "chapter2_end");
-
+  await checkOnlyCommand("chapter2_end only next command", "いどう：神楽島へ（第3章へ）");
   // 第3章へ
   check("goto chapter3", await clickCmd("神楽島へ（第3章へ）"));
   await waitText();
@@ -178,6 +187,7 @@ async function main() {
   await waitText();
   s = await game();
   check("at chapter3_end", s.sceneId === "chapter3_end", s.sceneId);
+  await checkOnlyCommand("chapter3_end only next command", "いどう：蜜柑島へ（第4章へ）");
   check("bgm ending", (await bgm()).desired === "ending");
   check("chapter3 end text", s.textFull.includes("蜜柑島"));
   check("mio alive text", s.textFull.includes("澪は生きている"));
@@ -246,6 +256,7 @@ async function main() {
   await waitText();
   s = await game();
   check("at chapter4_end", s.sceneId === "chapter4_end", s.sceneId);
+  await checkOnlyCommand("chapter4_end only next command", "いどう：潮見島へ（第5章へ）");
   check("bgm ending", (await bgm()).desired === "ending");
   check("chapter4 end text", s.textFull.includes("アリバイは崩れた"));
   check("bridge to chapter5", s.textFull.includes("潮見島――祭りの夜に"));
@@ -311,16 +322,22 @@ async function main() {
   await waitText();
   s = await game();
   check("at chapter5_end", s.sceneId === "chapter5_end", s.sceneId);
+  await checkOnlyCommand("chapter5_end only next command", "最初から遊ぶ");
   check("bgm title at ending", (await bgm()).desired === "title");
   check("ending fin text", s.textFull.includes("全5章、完結"));
   check("ending letter text", s.textFull.includes("島の人は、人のことをよく覚えている"));
   check("todo arrested text", s.textFull.includes("藤堂は逮捕された"));
   await shot("46-ch5-ending.png");
 
-  // エンディングから自由移動できる（詰みなし）
-  check("free walk back", await clickCmd("祭りの通りへ戻る（自由に歩く）"));
+  // エンディング後は「最初から遊ぶ」一択で、進行状態が初期化される
+  check("restart from ending", await clickCmd("最初から遊ぶ"));
   await waitText();
-  check("back at shiomi_festival", (await game()).sceneId === "shiomi_festival");
+  s = await game();
+  check("back at ferry after restart", s.sceneId === "ferry", s.sceneId);
+  check("flags cleared after restart", s.flags.length === 0, s.flags.join(","));
+  check("items cleared after restart", s.items.length === 0, s.items.join(","));
+  check("items command back after restart",
+    (await commandLabels()).includes("もちもの"));
 
   check("no JS errors", errors.length === 0, errors.join(" | "));
   check("no HTTP errors", bad.length === 0, bad.join(" | "));

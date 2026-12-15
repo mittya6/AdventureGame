@@ -17,6 +17,7 @@
  *       "bgm": "explore",              // 場面の曲ID（musicのキー。省略時は前の曲を継続）
  *       "speaker": "okabe",            // シーン入場時に風景の前に立つ人物
  *       "expression": "serious",       // 表情（charactersのexpressionsのキー。省略時は既定表情）
+ *       "hideItemsCommand": true,      // 自動追加の「もちもの」を出さない（章終了の一択表示など）
  *       "lines": ["シーン入場時のテキスト", ...],
  *         // 行は文字列、または演出指定付きオブジェクトでもよい:
  *         // { "text": "篠原は窓の外を見た。", "image": "img/scene/sunset.png",
@@ -31,6 +32,7 @@
  *           "setFlag": "heard_captain", "giveItem": "ticket",
  *           "goto": "port",
  *           "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..." }
+ *         // "restart": true のコマンドは進行状態を初期化して startScene へ戻る
  *       ]
  *     }
  *   }
@@ -740,7 +742,8 @@ function itemsCommand() {
 function renderMenu() {
   const scene = state.data.scenes[state.sceneId];
   state.visibleCommands = (scene.commands || []).filter(commandVisible);
-  state.visibleCommands.push(itemsCommand());
+  // 章終了シーンなど、次へ進む一択にしたい場面では「もちもの」も出さない
+  if (!scene.hideItemsCommand) state.visibleCommands.push(itemsCommand());
   if (state.selected >= state.visibleCommands.length) state.selected = 0;
 
   el.menu.innerHTML = "";
@@ -850,6 +853,16 @@ function executeCommand(index) {
   if (messageInProgress()) return;
   if (cmd.action) {
     cmd.action();
+    return;
+  }
+  if (cmd.restart) {
+    // 最初から遊ぶ：進行状態を初期化して開始シーンへ戻る（セーブスロットは残す）
+    state.flags = new Set();
+    state.items = [];
+    state.visited = {};
+    state.backlog = [];
+    state.selected = 0;
+    enterScene(state.data.startScene);
     return;
   }
   markVisited(cmd);

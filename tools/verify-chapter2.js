@@ -73,6 +73,15 @@ async function main() {
     }
     return false;
   };
+  const commandLabels = async () => page.evaluate(() =>
+    [...document.querySelectorAll("#command-menu button")]
+      .map((b) => b.textContent.replace("✓", "").trim()));
+  // 章終了後は自由移動なし・次章（最終章は最初から）一択（もちものも出ない）
+  const checkOnlyCommand = async (name, label) => {
+    await finishMessage();
+    const labels = await commandLabels();
+    check(name, labels.length === 1 && labels[0] === label, labels.join(" | "));
+  };
   const waitText = async () => {
     for (let i = 0; i < 10; i += 1) {
       await page.waitForFunction(() => {
@@ -101,7 +110,7 @@ async function main() {
   check("ch1 show ticket", await clickCmd("半券を見せる"));
   await waitText();
   check("at chapter1_end", (await game()).sceneId === "chapter1_end");
-
+  await checkOnlyCommand("chapter1_end only next command", "いどう：鉄浜島へ（第2章へ）");
   // 第2章へ
   check("goto chapter2", await clickCmd("鉄浜島へ（第2章へ）"));
   await waitText();
@@ -142,13 +151,28 @@ async function main() {
   await waitText();
   s = await game();
   check("at chapter2_end", s.sceneId === "chapter2_end", s.sceneId);
+  await checkOnlyCommand("chapter2_end only next command", "いどう：神楽島へ（第3章へ）");
   check("bgm ending", (await bgm()).desired === "ending");
   check("chapter2 end text", s.textFull.includes("神楽島"));
   await shot("23-ch2-end.png");
 
-  // 章終了から自由移動できる（詰みなし）
-  check("free walk back", await clickCmd("港へ戻る（自由に歩く）"));
-  check("back at tetsuhama_port", (await game()).sceneId === "tetsuhama_port");
+  // 章終了直後にセーブ→次章へ進んでからロードしても、次章一択で進める
+  await finishMessage();
+  await page.click("#save-button");
+  await page.waitForTimeout(200);
+  check("goto chapter3 from chapter2_end", await clickCmd("神楽島へ（第3章へ）"));
+  await waitText();
+  check("at kagura_festival", (await game()).sceneId === "kagura_festival");
+  await finishMessage();
+  await page.click("#load-button");
+  await page.waitForTimeout(350);
+  check("load back to chapter2_end", (await game()).sceneId === "chapter2_end");
+  await checkOnlyCommand("chapter2_end only next command after load",
+    "いどう：神楽島へ（第3章へ）");
+  check("goto chapter3 after load", await clickCmd("神楽島へ（第3章へ）"));
+  await waitText();
+  check("at kagura_festival after load",
+    (await game()).sceneId === "kagura_festival");
 
   check("no JS errors", errors.length === 0, errors.join(" | "));
   check("no HTTP errors", bad.length === 0, bad.join(" | "));

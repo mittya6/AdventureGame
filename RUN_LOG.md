@@ -246,3 +246,10 @@
 - 修正（data/scenario.json の文章のみ、進行ゲート・フラグ変更なし）：岡部船長との会話に「幼馴染の拓也が事故で亡くなったばかり」と地の文での紹介を追加。港の掲示板に造船所閉鎖の貼り紙の隣の訃報として「大西拓也（26）」を追加。必経路の和子との会話に、拓也の事故死と澪が気にしていたこと、篠原の「時期が重なりすぎている」という気づきを追加。章最後の言及は「和子も岡部船長も口にした、あの青年だ」と既出人物への言及に変更。
 - 検証：verify-chapter2 36／verify-chapter3 55／verify-chapter4 94／verify-chapter5 132／verify-ui 27、すべてPASS／FAIL 0、JS/HTTPエラーなし。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 章終了後は次章一択（自由移動の廃止）
+
+- 安田指示：次の章の前に自由に歩くモードはいらない。次の章一択でお願い（ADR-0021。ADR-0008・0018・0019・0020の「章終了後も自由に歩ける」部分を置き換え）。
+- 修正：chapter1_end〜chapter4_end の「いどう：○○へ戻る（自由に歩く）」コマンドを削除し、「いどう：○○へ（第N章へ）」一択にした。自動追加の「もちもの」も章終了では出さないよう、シーンの `hideItemsCommand: true` をエンジンが見る汎用仕組みを追加。最終章エンディング（chapter5_end）は自由移動をなくし「最初から遊ぶ」一択にし、コマンドの `restart: true` でフラグ・持ち物・既読・バックログを初期化して開始シーンへ戻るようにした（セーブスロットは残す）。章の中の往復は従来どおり。
+- 検証：verify-chapter2〜5 に各章終了後のコマンドが次章（最終章は「最初から遊ぶ」）一択である確認を追加。verify-chapter2 には章終了直後のセーブ→次章へ進む→ロードで章終了に戻る→再び次章へ進める確認、verify-chapter5 にはエンディングから最初に戻り進行状態が初期化され「もちもの」が戻る確認も追加。全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。
+- git pushは未実施（親が実施）。

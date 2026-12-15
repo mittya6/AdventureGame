@@ -156,15 +156,9 @@
             },
             "海の向こうに、錆びたクレーンの群れが見えてくる。"
           ]
-        },
-        {
-          "goto": "port",
-          "label": "いどう：港へ戻る（自由に歩く）",
-          "lines": [
-            "港へ戻った。もう少し島を歩いてみよう。"
-          ]
         }
       ],
+      "hideItemsCommand": true,
       "image": "img/scene/sunset.png",
       "lines": [
         "第1章「潮見島――半券の日付」　ここまで。",
@@ -199,15 +193,9 @@
               "text": "翌朝、篠原は神楽島行きのフェリーに乗った。"
             }
           ]
-        },
-        {
-          "goto": "tetsuhama_port",
-          "label": "いどう：港へ戻る（自由に歩く）",
-          "lines": [
-            "港へ戻った。もう少し島を歩いてみよう。"
-          ]
         }
       ],
+      "hideItemsCommand": true,
       "image": "img/scene/sunset.png",
       "lines": [
         {
@@ -248,15 +236,9 @@
               "text": "フェリーは朝の海を進み、蜜柑島へ向かった。"
             }
           ]
-        },
-        {
-          "goto": "kagura_festival",
-          "label": "いどう：祭りの通りへ戻る（自由に歩く）",
-          "lines": [
-            "祭りの通りへ戻った。もう少し島を歩いてみよう。"
-          ]
         }
       ],
+      "hideItemsCommand": true,
       "image": "img/scene/sunset.png",
       "lines": [
         {
@@ -298,15 +280,9 @@
               "text": "翌日、篠原と白石はフェリーで潮見島へ戻った。島は秋祭りの夜を迎えようとしていた。"
             }
           ]
-        },
-        {
-          "goto": "mikan_orchard",
-          "label": "いどう：柑橘畑へ戻る（自由に歩く）",
-          "lines": [
-            "柑橘畑へ戻った。もう少し島を歩いてみよう。"
-          ]
         }
       ],
+      "hideItemsCommand": true,
       "image": "img/scene/sunset.png",
       "lines": [
         {
@@ -338,19 +314,11 @@
       "chapter": "第5章 潮見島――祭りの夜に",
       "commands": [
         {
-          "goto": "shiomi_festival",
-          "label": "いどう：祭りの通りへ戻る（自由に歩く）",
-          "lines": [
-            {
-              "bgm": "festival_night",
-              "image": "img/scene/ferry.png",
-              "place": "フェリー「しおかぜ」甲板・朝",
-              "speaker": null,
-              "text": "祭りの通りへ戻った。もう少し島を歩いてみよう。"
-            }
-          ]
+          "label": "最初から遊ぶ",
+          "restart": true
         }
       ],
+      "hideItemsCommand": true,
       "image": "img/scene/ferry.png",
       "lines": [
         {

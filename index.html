@@ -11,12 +11,19 @@
   <header id="title-bar">
     <span id="game-title">瀬戸内の澪標</span>
     <span id="chapter-label"></span>
+    <nav id="system-menu" aria-label="システムメニュー">
+      <button id="backlog-button" type="button">ログ</button>
+      <button id="save-button" type="button">セーブ</button>
+      <button id="load-button" type="button">ロード</button>
+      <button id="settings-button" type="button">設定</button>
+    </nav>
     <span id="audio-controls">
       <button id="mute-button" type="button" aria-label="音楽のオン・オフ">♪</button>
       <input id="volume-slider" type="range" min="0" max="100" value="80"
              aria-label="音楽の音量">
     </span>
   </header>
+  <div id="system-message" role="status" aria-live="polite"></div>
   <div id="start-overlay">
     <div id="start-card">
       <p id="start-title">瀬戸内の澪標</p>
@@ -24,6 +31,15 @@
       <button id="start-button" type="button">はじめる</button>
       <p id="start-note">音楽が流れます（右上の♪で消せます）</p>
     </div>
+  </div>
+  <div id="panel-overlay" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <header id="panel-header">
+        <h2 id="panel-title"></h2>
+        <button id="panel-close" type="button" aria-label="閉じる">✕</button>
+      </header>
+      <div id="panel-body"></div>
+    </section>
   </div>
   <section id="scene-view" aria-label="情景">
     <div id="scene-sky"></div>
@@ -36,7 +52,7 @@
       <img id="portrait" alt="">
       <figcaption id="portrait-name"></figcaption>
     </figure>
-    <section id="text-window" aria-live="polite"></section>
+    <section id="text-window" aria-live="polite" title="クリックで全文表示"></section>
   </div>
   <nav id="command-menu" aria-label="コマンド"></nav>
   <footer id="hint">コマンドをクリック、または ↑↓キーで選んで Enter</footer>

@@ -1,0 +1,287 @@
+#!/usr/bin/env node
+/* UI指摘対応（ADR-0004）の検証:
+ * ローカルサーバー＋ヘッドレスChromiumで第1章を操作し、
+ * 座布団・ガイド明度・2列均等割り・スライダー・ログ/セーブ/ロード/設定・
+ * 既読マーク・タイプライターを確認する。スクリーンショットは verify/14〜19。
+ * 実行: NODE_PATH=/tmp/setouchi-verify/node_modules node tools/verify-ui.js
+ * （playwright-core と chromium_headless_shell が必要） */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright-core");
+
+const ROOT = path.dirname(__dirname);
+const EXE = process.env.CHROMIUM_EXE ||
+  path.join(process.env.HOME,
+    ".cache/ms-playwright/chromium_headless_shell-1259/" +
+    "chrome-headless-shell-linux64/chrome-headless-shell");
+const MIME = { ".html": "text/html", ".js": "text/javascript",
+  ".css": "text/css", ".json": "application/json", ".png": "image/png",
+  ".ogg": "audio/ogg", ".mid": "audio/midi" };
+
+let pass = 0, fail = 0;
+function check(name, ok, extra) {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? " " + extra : ""}`);
+  if (ok) pass += 1; else fail += 1;
+}
+
+async function main() {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split("?")[0]);
+    const file = path.join(ROOT, url === "/" ? "index.html" : url);
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+      res.end(data);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const port = server.address().port;
+  const url = `http://127.0.0.1:${port}/`;
+
+  const browser = await chromium.launch({
+    executablePath: EXE,
+    args: ["--autoplay-policy=no-user-gesture-required"],
+  });
+  const context = await browser.newContext({ viewport: { width: 900, height: 980 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const badResponses = [];
+  page.on("response", (r) => { if (r.status() >= 400) badResponses.push(r.url()); });
+
+  const game = () => page.evaluate(() => window.__gameState());
+  const clickCmd = async (labelPart) => {
+    const btns = page.locator("#command-menu button");
+    const n = await btns.count();
+    for (let i = 0; i < n; i += 1) {
+      if ((await btns.nth(i).textContent()).includes(labelPart)) {
+        await btns.nth(i).click();
+        await page.waitForTimeout(300);
+        return true;
+      }
+    }
+    return false;
+  };
+  // タイプライター完了待ち（全文表示になるまで）
+  const waitText = async () => {
+    await page.waitForFunction(() => {
+      const s = window.__gameState();
+      return s.textShown === s.textFull;
+    }, null, { timeout: 15000 });
+  };
+
+  await page.goto(url);
+  await page.waitForTimeout(600);
+  await page.click("#start-button");
+  await page.waitForTimeout(400);
+
+  // 1. シーンタイトルの座布団
+  const placeStyle = await page.evaluate(() => {
+    const el = document.getElementById("place-label");
+    const cs = getComputedStyle(el);
+    return { bg: cs.backgroundImage, text: el.textContent };
+  });
+  check("シーンタイトルに座布団（暗グラデーション）",
+    placeStyle.bg.includes("linear-gradient") &&
+    placeStyle.text.includes("しおかぜ"), JSON.stringify(placeStyle));
+
+  // 2. 操作ガイドの明度（旧 #71839a より明るい）
+  const hintColor = await page.evaluate(() =>
+    getComputedStyle(document.getElementById("hint")).color);
+  const rgb = hintColor.match(/\d+/g).map(Number);
+  check("操作ガイドが明るい", rgb[0] + rgb[1] + rgb[2] > 0x71 + 0x83 + 0x9a,
+    hintColor);
+
+  // 3. コマンド4つが2列×2段で均等幅
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll("#command-menu button")].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
+    }));
+  check("コマンド4つ=2列×2段・均等幅",
+    boxes.length === 4 &&
+    boxes[0].y === boxes[1].y && boxes[2].y === boxes[3].y &&
+    boxes[0].y !== boxes[2].y &&
+    Math.abs(boxes[0].w - boxes[1].w) <= 1 &&
+    Math.abs(boxes[0].w - boxes[2].w) <= 1,
+    JSON.stringify(boxes));
+
+  // 4. 音量スライダー: 小さいノブ指定＋塗り分け変数、ヘッダー右端
+  const slider = await page.evaluate(() => {
+    const s = document.getElementById("volume-slider");
+    const bar = document.getElementById("title-bar").getBoundingClientRect();
+    const r = s.getBoundingClientRect();
+    return {
+      volVar: s.style.getPropertyValue("--vol"),
+      rightGap: Math.round(bar.right - r.right),
+    };
+  });
+  check("音量スライダーが右端・塗り分けあり",
+    slider.volVar !== "" && slider.rightGap <= 2, JSON.stringify(slider));
+
+  await waitText();
+  await page.screenshot({ path: path.join(ROOT, "verify/14-ui-ferry.png") });
+
+  // 6. 既読マーク（選んだコマンドに✓、未選択には付かない）
+  check("手紙コマンド", await clickCmd("和子からの手紙"));
+  await waitText();
+  const visitedInfo = await page.evaluate(() =>
+    [...document.querySelectorAll("#command-menu button")].map((b) => ({
+      text: b.textContent, visited: b.classList.contains("visited"),
+    })));
+  check("既読マーク: 手紙に✓、他はなし",
+    visitedInfo.some((b) => b.text.includes("✓") && b.text.includes("手紙") && b.visited) &&
+    visitedInfo.filter((b) => b.visited).length === 1,
+    JSON.stringify(visitedInfo));
+  await page.screenshot({ path: path.join(ROOT, "verify/15-ui-visited.png") });
+
+  // 5a. バックログ
+  await page.click("#backlog-button");
+  await page.waitForTimeout(300);
+  const backlogText = await page.locator("#panel-body").textContent();
+  check("バックログに導入文とコマンドと手紙が載る",
+    await page.locator("#panel-overlay").isVisible() &&
+    backlogText.includes("瀬戸内の海は") &&
+    backlogText.includes("▶ しらべる：和子からの手紙") &&
+    backlogText.includes("家出なんかじゃありません") === false &&
+    backlogText.includes("娘の澪が帰省中"),
+    backlogText.slice(0, 120));
+  await page.screenshot({ path: path.join(ROOT, "verify/16-ui-backlog.png") });
+  await page.click("#panel-close");
+
+  // 進行: 港→船長→民宿→和子
+  check("到着コマンド", await clickCmd("潮見島に到着する"));
+  await waitText();
+  check("船長コマンド", await clickCmd("岡部船長"));
+  await waitText();
+  check("民宿へ移動", await clickCmd("民宿「みやけ」へ"));
+  await waitText();
+  check("和子と話す", await clickCmd("はなす：和子"));
+  await waitText();
+  let s = await game();
+  check("民宿でフラグ保持", s.sceneId === "minshuku" &&
+    s.flags.includes("talked_kazuko") && s.items.includes("letter"),
+    JSON.stringify(s));
+
+  // 5b. セーブ→リロード→ロードで復元
+  await page.click("#save-button");
+  await page.waitForTimeout(200);
+  const savedRaw = await page.evaluate(() =>
+    localStorage.getItem("setouchi-miotsukushi-save"));
+  check("セーブがlocalStorageに保存", !!savedRaw &&
+    JSON.parse(savedRaw).sceneId === "minshuku");
+  const beforeReload = await game();
+
+  await page.reload();
+  await page.waitForTimeout(600);
+  await page.click("#start-button");
+  await page.waitForTimeout(300);
+  s = await game();
+  check("リロード後は最初から", s.sceneId === "ferry", JSON.stringify(s.sceneId));
+  await page.click("#load-button");
+  await page.waitForTimeout(300);
+  await waitText();
+  s = await game();
+  check("ロードでシーン・フラグ・持ち物・ログ・既読を復元",
+    s.sceneId === "minshuku" &&
+    s.flags.includes("talked_kazuko") &&
+    s.flags.includes("heard_captain") &&
+    s.items.includes("letter") &&
+    s.backlogLength === beforeReload.backlogLength &&
+    (s.visited.minshuku || []).includes("はなす：和子") &&
+    s.textShown === s.textFull && s.textFull.includes("家出なんかじゃありません"),
+    JSON.stringify(s));
+  const roomVisible = await page.evaluate(() =>
+    [...document.querySelectorAll("#command-menu button")]
+      .some((b) => b.textContent.includes("澪の部屋")));
+  check("ロード後に澪の部屋コマンドが出る", roomVisible);
+  await page.screenshot({ path: path.join(ROOT, "verify/17-ui-loaded.png") });
+
+  // 5c. 設定: テキスト速度とBGM音量が実際に効く
+  await page.click("#settings-button");
+  await page.waitForTimeout(300);
+  check("設定パネル表示", await page.locator("#panel-overlay").isVisible() &&
+    await page.locator("#settings-text-speed").isVisible() &&
+    await page.locator("#settings-volume").isVisible());
+  await page.selectOption("#settings-text-speed", "0"); // 一瞬
+  await page.evaluate(() => {
+    const sliderEl = document.getElementById("settings-volume");
+    sliderEl.value = "25";
+    sliderEl.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForTimeout(200);
+  const bgmState = await page.evaluate(() => window.__bgmState());
+  s = await game();
+  check("設定: 音量25%反映・速度=一瞬",
+    Math.abs(bgmState.volume - 0.25) < 0.01 && s.textSpeed === 0,
+    JSON.stringify({ volume: bgmState.volume, textSpeed: s.textSpeed }));
+  await page.screenshot({ path: path.join(ROOT, "verify/18-ui-settings.png") });
+  await page.click("#panel-close");
+
+  // 一瞬設定ではコマンド実行直後に全文が出る
+  check("澪の部屋（半券）", await clickCmd("澪の部屋"));
+  s = await game();
+  check("一瞬設定で全文即時表示", s.textShown === s.textFull &&
+    s.textFull.includes("半券"), s.textShown.slice(0, 60));
+
+  // ゆっくり設定では表示途中で止められ、クリックで全文になる
+  await page.click("#settings-button");
+  await page.waitForTimeout(200);
+  await page.selectOption("#settings-text-speed", "60");
+  await page.click("#panel-close");
+  await page.waitForTimeout(250);
+  s = await game();
+  check("ゆっくり設定でタイプライター表示中",
+    s.textShown.length > 0 && s.textShown.length < s.textFull.length,
+    `${s.textShown.length}/${s.textFull.length}`);
+  await page.click("#text-window");
+  await page.waitForTimeout(150);
+  s = await game();
+  check("本文クリックで全文表示", s.textShown === s.textFull);
+
+  // 章終了まで通し
+  await page.evaluate(() => {
+    localStorage.setItem("setouchi-miotsukushi-settings",
+      JSON.stringify({ textSpeed: 0 }));
+  });
+  check("半券を見せる", await clickCmd("半券を見せる"));
+  await page.waitForTimeout(400);
+  s = await game();
+  check("章終了シーン到達", s.sceneId === "chapter1_end", s.sceneId);
+
+  // スマホ幅で崩れない（コマンド2列・横スクロールなし）
+  const mobile = await context.newPage();
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  await mobile.goto(url);
+  await mobile.waitForTimeout(600);
+  await mobile.click("#start-button");
+  await mobile.waitForTimeout(1500);
+  const mobileInfo = await mobile.evaluate(() => {
+    const btns = [...document.querySelectorAll("#command-menu button")]
+      .map((b) => b.getBoundingClientRect());
+    return {
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      twoCol: btns.length === 4 &&
+        Math.round(btns[0].y) === Math.round(btns[1].y) &&
+        Math.round(btns[2].y) === Math.round(btns[3].y),
+    };
+  });
+  check("スマホ幅390pxで横スクロールなし・2列維持",
+    mobileInfo.scrollW <= mobileInfo.innerW && mobileInfo.twoCol,
+    JSON.stringify(mobileInfo));
+  await mobile.screenshot({ path: path.join(ROOT, "verify/19-ui-mobile.png") });
+
+  check("JSエラーなし", errors.length === 0, errors.join(" | "));
+  check("HTTPエラーなし", badResponses.length === 0, badResponses.join(" | "));
+
+  await browser.close();
+  server.close();
+  console.log(`\nPASS ${pass} / FAIL ${fail}`);
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

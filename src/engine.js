@@ -1,328 +1,656 @@
 "use strict";
 /*
-* 瀬戸内の澪標 ADVエンジン
-* シーン・会話・コマンドは data/scenario.json に分離されている。
-* エンジンはフラグ・持ち物・シーン遷移・コマンド選択だけを担う汎用部品。
-*
-* scenario.json の形式:
-* {
-* "startScene": "ferry",
-* "items": { "ticket": { "name": "フェリーの半券", "desc": "..."}},
-* "scenes": {
-* "<sceneId>": {
-* "chapter": "第1章...",
-* "place": "潮見島・港",
-* "theme": { "sky": ["#...", "#..."], "sea": ["#...", "#..."]},
-* "image": "img/scene/port.png",  // 情景画（省略時はthemeのグラデーション）
-* "bgm": "explore",              // 場面の曲ID（musicのキー。省略時は前の曲を継続）
-* "speaker": "okabe",            // シーン入場時に表示するキャラ画
-* "lines": ["シーン入場時のテキスト",...],
-* "commands": [
-* { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe", "bgm": "tension",
-* "setFlag": "heard_captain", "giveItem": "ticket",
-* "goto": "port",
-* "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..."}
-*]
-*}
-*}
-*}
-*/
+ * 瀬戸内の澪標 ADVエンジン
+ * シーン・会話・コマンドは data/scenario.json に分離されている。
+ * エンジンはフラグ・持ち物・シーン遷移・コマンド選択だけを担う汎用部品。
+ *
+ * scenario.json の形式:
+ * {
+ *   "startScene": "ferry",
+ *   "items": { "ticket": { "name": "フェリーの半券", "desc": "..." } },
+ *   "scenes": {
+ *     "<sceneId>": {
+ *       "chapter": "第1章...",
+ *       "place": "潮見島・港",
+ *       "theme": { "sky": ["#...", "#..."], "sea": ["#...", "#..."] },
+ *       "image": "img/scene/port.png",  // 情景画（省略時はthemeのグラデーション）
+ *       "bgm": "explore",              // 場面の曲ID（musicのキー。省略時は前の曲を継続）
+ *       "speaker": "okabe",            // シーン入場時に表示するキャラ画
+ *       "lines": ["シーン入場時のテキスト", ...],
+ *       "commands": [
+ *         { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe", "bgm": "tension",
+ *           "setFlag": "heard_captain", "giveItem": "ticket",
+ *           "goto": "port",
+ *           "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..." }
+ *       ]
+ *     }
+ *   }
+ * }
+ *
+ * システム機能（ADR-0004）:
+ * - バックログ: 表示したテキストと選んだコマンドを順に記録し「ログ」で一覧表示
+ * - セーブ／ロード: 進行状態を localStorage（1スロット）に保存・復元
+ * - 設定: BGM音量とテキスト表示速度（タイプライター）。どちらも実際に効く
+ * - 既読マーク: 一度選んだコマンドに✓と色変化。シーンごとに保持し、
+ *   同じシーンに戻っても残る（調べ直しの防止）
+ */
 
 const state = {
-data: null,
-sceneId: null,
-flags: new Set(),
-items: [],
-selected: 0,
-visibleCommands: [],
+  data: null,
+  sceneId: null,
+  flags: new Set(),
+  items: [],
+  selected: 0,
+  visibleCommands: [],
+  backlog: [],          // {head, text} の配列
+  visited: {},          // sceneId -> Set(コマンドlabel)
+  currentLines: [],     // 現在表示中（または表示予定）のテキスト
+  currentSpeaker: null, // 現在の話者ID
 };
 
 const el = {
-chapter: document.getElementById("chapter-label"),
-sky: document.getElementById("scene-sky"),
-sea: document.getElementById("scene-sea"),
-sceneImage: document.getElementById("scene-image"),
-portraitBox: document.getElementById("portrait-box"),
-portrait: document.getElementById("portrait"),
-portraitName: document.getElementById("portrait-name"),
-place: document.getElementById("place-label"),
-text: document.getElementById("text-window"),
-menu: document.getElementById("command-menu"),
-overlay: document.getElementById("start-overlay"),
-startButton: document.getElementById("start-button"),
-muteButton: document.getElementById("mute-button"),
-volumeSlider: document.getElementById("volume-slider"),
+  chapter: document.getElementById("chapter-label"),
+  sky: document.getElementById("scene-sky"),
+  sea: document.getElementById("scene-sea"),
+  sceneImage: document.getElementById("scene-image"),
+  portraitBox: document.getElementById("portrait-box"),
+  portrait: document.getElementById("portrait"),
+  portraitName: document.getElementById("portrait-name"),
+  place: document.getElementById("place-label"),
+  text: document.getElementById("text-window"),
+  menu: document.getElementById("command-menu"),
+  overlay: document.getElementById("start-overlay"),
+  startButton: document.getElementById("start-button"),
+  muteButton: document.getElementById("mute-button"),
+  volumeSlider: document.getElementById("volume-slider"),
+  systemMessage: document.getElementById("system-message"),
+  panelOverlay: document.getElementById("panel-overlay"),
+  panelTitle: document.getElementById("panel-title"),
+  panelBody: document.getElementById("panel-body"),
+  panelClose: document.getElementById("panel-close"),
 };
 
+/* ---- 設定（テキスト表示速度） ---- */
+const SETTINGS_KEY = "setouchi-miotsukushi-settings";
+// 値 = 1文字あたりの表示間隔(ms)。0は一瞬（全文即時表示）
+const TEXT_SPEEDS = [
+  { value: 60, label: "ゆっくり" },
+  { value: 30, label: "ふつう" },
+  { value: 12, label: "はやい" },
+  { value: 0, label: "一瞬" },
+];
+const settings = { textSpeed: 12 };
+try {
+  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+  if (TEXT_SPEEDS.some((s) => s.value === saved.textSpeed)) {
+    settings.textSpeed = saved.textSpeed;
+  }
+} catch (err) { /* 保存が壊れていても既定値で進む */ }
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (err) { /* 保存できなくても続ける */ }
+}
+
 /* ---- 音楽（BGM） ----
-* 曲の対応は data/scenario.json の music（ID→{name, src}）。
-* シーン／コマンドの bgm で切り替え、同じ曲なら再生し直さない。
-* ブラウザ制約のため、開始オーバーレイのクリック後に再生を始める。
-* 音量・ミュートは localStorage に保存する。 */
+ * 曲の対応は data/scenario.json の music（ID→{name, src}）。
+ * シーン／コマンドの bgm で切り替え、同じ曲なら再生し直さない。
+ * ブラウザ制約のため、開始オーバーレイのクリック後に再生を始める。
+ * 音量・ミュートは localStorage に保存する。 */
 const AUDIO_KEY = "setouchi-miotsukushi-audio";
 const bgm = {
-player: new Audio(),
-current: null,   // 再生中（または再生予定）の曲ID
-desired: null,   // 場面が要求している曲ID
-started: false,  // ユーザー操作で再生解禁済みか
-volume: 0.8,
-muted: false,
-fadeTimer: null,
+  player: new Audio(),
+  current: null,   // 再生中（または再生予定）の曲ID
+  desired: null,   // 場面が要求している曲ID
+  started: false,  // ユーザー操作で再生解禁済みか
+  volume: 0.8,
+  muted: false,
+  fadeTimer: null,
 };
 bgm.player.loop = true;
 bgm.player.preload = "auto";
 try {
-const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) || "{}");
-if (typeof saved.volume === "number") bgm.volume = saved.volume;
-if (typeof saved.muted === "boolean") bgm.muted = saved.muted;
+  const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) || "{}");
+  if (typeof saved.volume === "number") bgm.volume = saved.volume;
+  if (typeof saved.muted === "boolean") bgm.muted = saved.muted;
 } catch (err) { /* 保存が壊れていても既定値で進む */ }
 
 function saveAudioSettings() {
-try {
-localStorage.setItem(AUDIO_KEY,
-JSON.stringify({ volume: bgm.volume, muted: bgm.muted }));
-} catch (err) { /* 保存できなくても再生は続ける */ }
+  try {
+    localStorage.setItem(AUDIO_KEY,
+      JSON.stringify({ volume: bgm.volume, muted: bgm.muted }));
+  } catch (err) { /* 保存できなくても再生は続ける */ }
+}
+
+function paintVolumeSlider(slider) {
+  if (!slider) return;
+  slider.value = String(Math.round(bgm.volume * 100));
+  slider.style.setProperty("--vol", `${Math.round(bgm.volume * 100)}%`);
 }
 
 function applyVolume() {
-clearInterval(bgm.fadeTimer); // 進行中のフェードに上書きされないように
-bgm.player.volume = bgm.muted ? 0 : bgm.volume;
-el.muteButton.textContent = bgm.muted ? "✕" : "♪";
-el.muteButton.classList.toggle("muted", bgm.muted);
-el.volumeSlider.value = String(Math.round(bgm.volume * 100));
+  clearInterval(bgm.fadeTimer); // 進行中のフェードに上書きされないように
+  bgm.player.volume = bgm.muted ? 0 : bgm.volume;
+  el.muteButton.textContent = bgm.muted ? "✕" : "♪";
+  el.muteButton.classList.toggle("muted", bgm.muted);
+  paintVolumeSlider(el.volumeSlider);
+  paintVolumeSlider(document.getElementById("settings-volume"));
 }
 
 function fadeTo(target, done) {
-clearInterval(bgm.fadeTimer);
-const from = bgm.player.volume;
-const steps = 12;
-let i = 0;
-bgm.fadeTimer = setInterval(() => {
-i += 1;
-bgm.player.volume = from + (target - from) * (i / steps);
-if (i >= steps) {
-clearInterval(bgm.fadeTimer);
-if (done) done();
-}
-}, 50);
+  clearInterval(bgm.fadeTimer);
+  const from = bgm.player.volume;
+  const steps = 12;
+  let i = 0;
+  bgm.fadeTimer = setInterval(() => {
+    i += 1;
+    bgm.player.volume = from + (target - from) * (i / steps);
+    if (i >= steps) {
+      clearInterval(bgm.fadeTimer);
+      if (done) done();
+    }
+  }, 50);
 }
 
 function playBgm(id) {
-if (!id || id === bgm.current) return;
-const def = state.data && state.data.music && state.data.music[id];
-if (!def || !def.src) return;
-bgm.current = id;
-const start = () => {
-bgm.player.src = def.src;
-bgm.player.volume = 0;
-const p = bgm.player.play();
-if (p && p.catch) p.catch(() => { /* 再生拒否時は次の操作で再試行 */ });
-fadeTo(bgm.muted ? 0 : bgm.volume);
-};
-if (bgm.player.src && !bgm.player.paused) {
-fadeTo(0, start);
-} else {
-start();
-}
+  if (!id || id === bgm.current) return;
+  const def = state.data && state.data.music && state.data.music[id];
+  if (!def || !def.src) return;
+  bgm.current = id;
+  const start = () => {
+    bgm.player.src = def.src;
+    bgm.player.volume = 0;
+    const p = bgm.player.play();
+    if (p && p.catch) p.catch(() => { /* 再生拒否時は次の操作で再試行 */ });
+    fadeTo(bgm.muted ? 0 : bgm.volume);
+  };
+  if (bgm.player.src && !bgm.player.paused) {
+    fadeTo(0, start);
+  } else {
+    start();
+  }
 }
 
 function requestBgm(id) {
-if (!id) return;
-bgm.desired = id;
-if (bgm.started) playBgm(id);
+  if (!id) return;
+  bgm.desired = id;
+  if (bgm.started) playBgm(id);
+}
+
+function setVolumeFromSlider(slider) {
+  bgm.volume = Number(slider.value) / 100;
+  if (bgm.volume > 0) bgm.muted = false;
+  saveAudioSettings();
+  applyVolume();
 }
 
 el.muteButton.addEventListener("click", () => {
-bgm.muted = !bgm.muted;
-saveAudioSettings();
-applyVolume();
+  bgm.muted = !bgm.muted;
+  saveAudioSettings();
+  applyVolume();
 });
-el.volumeSlider.addEventListener("input", () => {
-bgm.volume = Number(el.volumeSlider.value) / 100;
-if (bgm.volume > 0) bgm.muted = false;
-saveAudioSettings();
-applyVolume();
-});
+el.volumeSlider.addEventListener("input", () => setVolumeFromSlider(el.volumeSlider));
 applyVolume();
 // 検証・デバッグ用に現在の再生状態を公開する
 window.__bgmState = () => ({
-current: bgm.current,
-desired: bgm.desired,
-src: bgm.player.currentSrc || bgm.player.src,
-paused: bgm.player.paused,
-muted: bgm.muted,
-volume: bgm.volume,
-playerVolume: bgm.player.volume,
+  current: bgm.current,
+  desired: bgm.desired,
+  src: bgm.player.currentSrc || bgm.player.src,
+  paused: bgm.player.paused,
+  muted: bgm.muted,
+  volume: bgm.volume,
+  playerVolume: bgm.player.volume,
 });
 
-function showPortrait(speakerId) {
-const def = speakerId && state.data.characters
-? state.data.characters[speakerId]
-: null;
-if (!def || !def.image) {
-el.portraitBox.hidden = true;
-return;
-}
-el.portrait.src = def.image;
-el.portrait.alt = def.name || "";
-el.portraitName.textContent = def.name || "";
-el.portraitBox.hidden = false;
+/* ---- テキスト表示（タイプライター） ---- */
+const typewriter = { timer: null, full: "", shown: 0 };
+
+function finishTypewriter() {
+  if (!typewriter.timer) return false;
+  clearInterval(typewriter.timer);
+  typewriter.timer = null;
+  typewriter.shown = typewriter.full.length;
+  el.text.textContent = typewriter.full;
+  return true;
 }
 
-function showLines(lines) {
-el.text.textContent = (lines || []).join("\n");
+function renderText(full) {
+  finishTypewriter();
+  typewriter.full = full;
+  const speed = settings.textSpeed;
+  if (!speed || full.length === 0) {
+    typewriter.shown = full.length;
+    el.text.textContent = full;
+    return;
+  }
+  typewriter.shown = 0;
+  el.text.textContent = "";
+  typewriter.timer = setInterval(() => {
+    // 改行や空白はまとめて送り、体感速度をそろえる
+    do {
+      typewriter.shown += 1;
+    } while (typewriter.shown < full.length &&
+             /[\s\n]/.test(full[typewriter.shown - 1]));
+    el.text.textContent = full.slice(0, typewriter.shown);
+    if (typewriter.shown >= full.length) finishTypewriter();
+  }, speed);
+}
+
+// テキスト枠クリックで全文表示（表示中のみ）
+el.text.addEventListener("click", () => finishTypewriter());
+
+/* ---- バックログ ---- */
+function speakerName(speakerId) {
+  const def = speakerId && state.data && state.data.characters
+    ? state.data.characters[speakerId]
+    : null;
+  return def ? def.name : "";
+}
+
+function pushBacklog(head, text) {
+  if (!text) return;
+  state.backlog.push({ head: head || "", text });
+}
+
+/* showLines(lines, opts)
+ * opts.log === false でバックログに積まない（ロード復元時など）。
+ * opts.head でログの見出し（場所・話者名）を明示できる。 */
+function showLines(lines, opts) {
+  const options = opts || {};
+  state.currentLines = (lines || []).slice();
+  const full = state.currentLines.join("\n");
+  if (options.log !== false && full) {
+    const head = options.head !== undefined
+      ? options.head
+      : speakerName(state.currentSpeaker);
+    pushBacklog(head, full);
+  }
+  renderText(full);
+}
+
+function showPortrait(speakerId) {
+  state.currentSpeaker = speakerId || null;
+  const def = speakerId && state.data.characters
+    ? state.data.characters[speakerId]
+    : null;
+  if (!def || !def.image) {
+    el.portraitBox.hidden = true;
+    return;
+  }
+  el.portrait.src = def.image;
+  el.portrait.alt = def.name || "";
+  el.portraitName.textContent = def.name || "";
+  el.portraitBox.hidden = false;
 }
 
 function commandVisible(cmd) {
-if (cmd.requiresFlag &&!state.flags.has(cmd.requiresFlag)) return false;
-if (cmd.requiresItem &&!state.items.includes(cmd.requiresItem)) return false;
-if (cmd.hideIfFlag && state.flags.has(cmd.hideIfFlag)) return false;
-return true;
+  if (cmd.requiresFlag && !state.flags.has(cmd.requiresFlag)) return false;
+  if (cmd.requiresItem && !state.items.includes(cmd.requiresItem)) return false;
+  if (cmd.hideIfFlag && state.flags.has(cmd.hideIfFlag)) return false;
+  return true;
+}
+
+function isVisited(cmd) {
+  const set = state.visited[state.sceneId];
+  return !!(set && set.has(cmd.label));
+}
+
+function markVisited(cmd) {
+  if (!state.visited[state.sceneId]) state.visited[state.sceneId] = new Set();
+  state.visited[state.sceneId].add(cmd.label);
 }
 
 function itemsCommand() {
-return {
-label: "もちもの",
-action() {
-if (state.items.length === 0) {
-showLines(["持ち物はない。"]);
-return;
-}
-const lines = state.items.map((id) => {
-const def = state.data.items[id] || { name: id, desc: ""};
-return `${def.desc}`;
-});
-showLines(lines);
-},
-};
+  return {
+    label: "もちもの",
+    system: true, // 既読マーク・ログ対象外のシステムコマンド
+    action() {
+      if (state.items.length === 0) {
+        showLines(["持ち物はない。"], { log: false });
+        return;
+      }
+      const lines = state.items.map((id) => {
+        const def = state.data.items[id] || { name: id, desc: "" };
+        return `${def.desc}`;
+      });
+      showLines(lines, { log: false });
+    },
+  };
 }
 
 function renderMenu() {
-const scene = state.data.scenes[state.sceneId];
-state.visibleCommands = (scene.commands || []).filter(commandVisible);
-state.visibleCommands.push(itemsCommand());
-if (state.selected >= state.visibleCommands.length) state.selected = 0;
+  const scene = state.data.scenes[state.sceneId];
+  state.visibleCommands = (scene.commands || []).filter(commandVisible);
+  state.visibleCommands.push(itemsCommand());
+  if (state.selected >= state.visibleCommands.length) state.selected = 0;
 
-el.menu.innerHTML = "";
-state.visibleCommands.forEach((cmd, i) => {
-const btn = document.createElement("button");
-btn.type = "button";
-btn.textContent = cmd.label;
-if (i === state.selected) btn.classList.add("selected");
-btn.addEventListener("mouseenter", () => {
-state.selected = i;
-renderMenuSelection();
-});
-btn.addEventListener("click", () => executeCommand(i));
-el.menu.appendChild(btn);
-});
+  el.menu.innerHTML = "";
+  state.visibleCommands.forEach((cmd, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const visited = !cmd.system && isVisited(cmd);
+    if (visited) {
+      btn.classList.add("visited");
+      const mark = document.createElement("span");
+      mark.className = "visited-mark";
+      mark.textContent = "✓";
+      mark.setAttribute("aria-hidden", "true");
+      btn.appendChild(mark);
+      btn.setAttribute("aria-label", `${cmd.label}（選択済み）`);
+    }
+    btn.appendChild(document.createTextNode(cmd.label));
+    if (i === state.selected) btn.classList.add("selected");
+    btn.addEventListener("mouseenter", () => {
+      state.selected = i;
+      renderMenuSelection();
+    });
+    btn.addEventListener("click", () => executeCommand(i));
+    el.menu.appendChild(btn);
+  });
 }
 
 function renderMenuSelection() {
-[...el.menu.children].forEach((btn, i) => {
-btn.classList.toggle("selected", i === state.selected);
-});
+  [...el.menu.children].forEach((btn, i) => {
+    btn.classList.toggle("selected", i === state.selected);
+  });
 }
 
-function enterScene(sceneId) {
-const scene = state.data.scenes[sceneId];
-if (!scene) {
-showLines([`（シーン「${sceneId}」が見つからない）`]);
-return;
-}
-state.sceneId = sceneId;
-state.selected = 0;
-el.chapter.textContent = scene.chapter || "";
-el.place.textContent = scene.place || "";
-if (scene.theme) {
-if (scene.theme.sky) {
-el.sky.style.background =
-`linear-gradient(${scene.theme.sky[0]}, ${scene.theme.sky[1]})`;
-}
-if (scene.theme.sea) {
-el.sea.style.background =
-`linear-gradient(${scene.theme.sea[0]}, ${scene.theme.sea[1]})`;
-}
-}
-if (scene.image) {
-el.sceneImage.src = scene.image;
-el.sceneImage.hidden = false;
-} else {
-el.sceneImage.hidden = true;
-el.sceneImage.removeAttribute("src");
-}
-showPortrait(scene.speaker);
-showLines(scene.lines);
-requestBgm(scene.bgm);
-renderMenu();
+/* enterScene(sceneId, opts)
+ * opts.lines: 表示テキストの上書き（移動コマンドの文＋導入文、ロード復元）
+ * opts.speaker: 話者の上書き
+ * opts.log === false: バックログに積まない（ロード復元時）
+ * opts.bgm: 曲IDの上書き（ロード復元時） */
+function enterScene(sceneId, opts) {
+  const options = opts || {};
+  const scene = state.data.scenes[sceneId];
+  if (!scene) {
+    showLines([`（シーン「${sceneId}」が見つからない）`], { log: false });
+    return;
+  }
+  state.sceneId = sceneId;
+  state.selected = 0;
+  el.chapter.textContent = scene.chapter || "";
+  el.place.textContent = scene.place || "";
+  if (scene.theme) {
+    if (scene.theme.sky) {
+      el.sky.style.background =
+        `linear-gradient(${scene.theme.sky[0]}, ${scene.theme.sky[1]})`;
+    }
+    if (scene.theme.sea) {
+      el.sea.style.background =
+        `linear-gradient(${scene.theme.sea[0]}, ${scene.theme.sea[1]})`;
+    }
+  }
+  if (scene.image) {
+    el.sceneImage.src = scene.image;
+    el.sceneImage.hidden = false;
+  } else {
+    el.sceneImage.hidden = true;
+    el.sceneImage.removeAttribute("src");
+  }
+  showPortrait(options.speaker !== undefined ? options.speaker : scene.speaker);
+  const lines = options.lines !== undefined ? options.lines : scene.lines;
+  showLines(lines, {
+    log: options.log,
+    head: scene.place || speakerName(state.currentSpeaker),
+  });
+  requestBgm(options.bgm !== undefined ? options.bgm : scene.bgm);
+  renderMenu();
 }
 
 function executeCommand(index) {
-const cmd = state.visibleCommands[index];
-if (!cmd) return;
-if (cmd.action) {
-cmd.action();
-return;
-}
-if (cmd.setFlag) state.flags.add(cmd.setFlag);
-if (cmd.giveItem &&!state.items.includes(cmd.giveItem)) {
-state.items.push(cmd.giveItem);
-}
-if (cmd.goto) {
-const next = state.data.scenes[cmd.goto];
-enterScene(cmd.goto);
-if (cmd.speaker) showPortrait(cmd.speaker);
-// 移動コマンド自体のテキストがある場合は、移動先の導入文の前に差し込む
-if (cmd.lines && cmd.lines.length && next) {
-showLines([...cmd.lines, "",...(next.lines || [])]);
-}
-return;
-}
-showPortrait(cmd.speaker);
-showLines(cmd.lines);
-requestBgm(cmd.bgm);
-renderMenu();
+  const cmd = state.visibleCommands[index];
+  if (!cmd) return;
+  finishTypewriter(); // 表示途中ならまず全文を出してから進む
+  if (cmd.action) {
+    cmd.action();
+    return;
+  }
+  markVisited(cmd);
+  pushBacklog("", `▶ ${cmd.label}`);
+  if (cmd.setFlag) state.flags.add(cmd.setFlag);
+  if (cmd.giveItem && !state.items.includes(cmd.giveItem)) {
+    state.items.push(cmd.giveItem);
+  }
+  if (cmd.goto) {
+    const next = state.data.scenes[cmd.goto];
+    // 移動コマンド自体のテキストがある場合は、移動先の導入文の前に差し込む
+    const lines = cmd.lines && cmd.lines.length && next
+      ? [...cmd.lines, "", ...(next.lines || [])]
+      : undefined;
+    enterScene(cmd.goto, {
+      lines,
+      speaker: cmd.speaker !== undefined ? cmd.speaker : undefined,
+    });
+    return;
+  }
+  showPortrait(cmd.speaker);
+  showLines(cmd.lines);
+  requestBgm(cmd.bgm);
+  renderMenu();
 }
 
-document.addEventListener("keydown", (ev) => {
-if (!el.overlay.hidden) return; // 開始オーバーレイ表示中はコマンド操作を受けない
-if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
-ev.preventDefault();
-state.selected =
-(state.selected + 1) % Math.max(state.visibleCommands.length, 1);
-renderMenuSelection();
-} else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
-ev.preventDefault();
-const n = Math.max(state.visibleCommands.length, 1);
-state.selected = (state.selected - 1 + n) % n;
-renderMenuSelection();
-} else if (ev.key === "Enter") {
-ev.preventDefault();
-executeCommand(state.selected);
+/* ---- システムメッセージ ---- */
+let messageTimer = null;
+function showSystemMessage(text) {
+  el.systemMessage.textContent = text;
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => { el.systemMessage.textContent = ""; }, 4000);
 }
+
+/* ---- パネル（ログ／設定） ---- */
+function openPanel(title) {
+  el.panelTitle.textContent = title;
+  el.panelBody.innerHTML = "";
+  el.panelOverlay.hidden = false;
+  el.panelClose.focus();
+}
+
+function closePanel() {
+  el.panelOverlay.hidden = true;
+}
+
+el.panelClose.addEventListener("click", closePanel);
+el.panelOverlay.addEventListener("click", (ev) => {
+  if (ev.target === el.panelOverlay) closePanel();
+});
+
+function openBacklog() {
+  openPanel("ログ");
+  if (state.backlog.length === 0) {
+    const p = document.createElement("p");
+    p.className = "backlog-empty";
+    p.textContent = "まだ記録がない。";
+    el.panelBody.appendChild(p);
+    return;
+  }
+  state.backlog.forEach((entry) => {
+    const div = document.createElement("div");
+    div.className = "backlog-entry";
+    if (entry.head) {
+      const head = document.createElement("p");
+      head.className = "backlog-head";
+      head.textContent = entry.head;
+      div.appendChild(head);
+    }
+    div.appendChild(document.createTextNode(entry.text));
+    el.panelBody.appendChild(div);
+  });
+  // 最新の記録が見えるよう末尾へスクロール
+  el.panelBody.scrollTop = el.panelBody.scrollHeight;
+}
+
+function openSettings() {
+  openPanel("設定");
+
+  const volumeRow = document.createElement("div");
+  volumeRow.className = "settings-row";
+  const volumeLabel = document.createElement("label");
+  volumeLabel.htmlFor = "settings-volume";
+  volumeLabel.textContent = "BGM音量";
+  const volume = document.createElement("input");
+  volume.type = "range";
+  volume.id = "settings-volume";
+  volume.className = "volume-range";
+  volume.min = "0";
+  volume.max = "100";
+  volume.setAttribute("aria-label", "BGM音量");
+  volume.addEventListener("input", () => setVolumeFromSlider(volume));
+  volumeRow.append(volumeLabel, volume);
+
+  const speedRow = document.createElement("div");
+  speedRow.className = "settings-row";
+  const speedLabel = document.createElement("label");
+  speedLabel.htmlFor = "settings-text-speed";
+  speedLabel.textContent = "テキスト速度";
+  const speed = document.createElement("select");
+  speed.id = "settings-text-speed";
+  TEXT_SPEEDS.forEach((s) => {
+    const opt = document.createElement("option");
+    opt.value = String(s.value);
+    opt.textContent = s.label;
+    if (s.value === settings.textSpeed) opt.selected = true;
+    speed.appendChild(opt);
+  });
+  speed.addEventListener("change", () => {
+    settings.textSpeed = Number(speed.value);
+    saveSettings();
+    // 効き目がすぐ分かるよう、現在のテキストを新しい速度で表示し直す
+    renderText(state.currentLines.join("\n"));
+  });
+  speedRow.append(speedLabel, speed);
+
+  const note = document.createElement("p");
+  note.className = "settings-note";
+  note.textContent = "テキスト表示中に本文をクリックすると全文がすぐ出ます。設定はこのブラウザに保存されます。";
+
+  el.panelBody.append(volumeRow, speedRow, note);
+  paintVolumeSlider(volume);
+}
+
+/* ---- セーブ／ロード（1スロット、localStorage） ---- */
+const SAVE_KEY = "setouchi-miotsukushi-save";
+
+function saveGame() {
+  if (!state.sceneId) return;
+  const visited = {};
+  Object.entries(state.visited).forEach(([sceneId, set]) => {
+    visited[sceneId] = [...set];
+  });
+  const data = {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    sceneId: state.sceneId,
+    flags: [...state.flags],
+    items: state.items.slice(),
+    backlog: state.backlog,
+    visited,
+    currentLines: state.currentLines,
+    currentSpeaker: state.currentSpeaker,
+    bgm: bgm.desired,
+  };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    const scene = state.data.scenes[state.sceneId];
+    showSystemMessage(`セーブした（${(scene && scene.place) || state.sceneId}）`);
+  } catch (err) {
+    showSystemMessage("セーブできなかった");
+  }
+}
+
+function loadGame() {
+  let data = null;
+  try {
+    data = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+  } catch (err) { data = null; }
+  if (!data || !data.sceneId || !state.data.scenes[data.sceneId]) {
+    showSystemMessage("セーブデータがない");
+    return;
+  }
+  state.flags = new Set(data.flags || []);
+  state.items = (data.items || []).slice();
+  state.backlog = Array.isArray(data.backlog) ? data.backlog : [];
+  state.visited = {};
+  Object.entries(data.visited || {}).forEach(([sceneId, labels]) => {
+    state.visited[sceneId] = new Set(labels);
+  });
+  enterScene(data.sceneId, {
+    lines: data.currentLines || [],
+    speaker: data.currentSpeaker || null,
+    bgm: data.bgm || undefined,
+    log: false,
+  });
+  showSystemMessage("ロードした");
+}
+
+document.getElementById("backlog-button").addEventListener("click", openBacklog);
+document.getElementById("save-button").addEventListener("click", saveGame);
+document.getElementById("load-button").addEventListener("click", loadGame);
+document.getElementById("settings-button").addEventListener("click", openSettings);
+
+// 検証・デバッグ用に現在の進行状態を公開する
+window.__gameState = () => ({
+  sceneId: state.sceneId,
+  flags: [...state.flags],
+  items: state.items.slice(),
+  backlogLength: state.backlog.length,
+  visited: Object.fromEntries(
+    Object.entries(state.visited).map(([k, v]) => [k, [...v]])),
+  textSpeed: settings.textSpeed,
+  textShown: el.text.textContent,
+  textFull: state.currentLines.join("\n"),
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (!el.overlay.hidden) return; // 開始オーバーレイ表示中はコマンド操作を受けない
+  if (!el.panelOverlay.hidden) {
+    if (ev.key === "Escape") closePanel();
+    return; // パネル表示中はコマンド操作を受けない
+  }
+  const target = ev.target;
+  if (target && target.closest &&
+      target.closest("input, select, textarea")) return;
+  if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
+    ev.preventDefault();
+    state.selected =
+      (state.selected + 1) % Math.max(state.visibleCommands.length, 1);
+    renderMenuSelection();
+  } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
+    ev.preventDefault();
+    const n = Math.max(state.visibleCommands.length, 1);
+    state.selected = (state.selected - 1 + n) % n;
+    renderMenuSelection();
+  } else if (ev.key === "Enter") {
+    // ボタンにフォーカスがあるときはブラウザ標準のクリックに任せる（二重実行防止）
+    if (target && target.closest && target.closest("button")) return;
+    ev.preventDefault();
+    if (finishTypewriter()) return; // 表示途中ならまず全文表示
+    executeCommand(state.selected);
+  }
 });
 
 async function boot() {
-try {
-const res = await fetch("data/scenario.json");
-if (!res.ok) throw new Error(`HTTP ${res.status}`);
-state.data = await res.json();
-} catch (err) {
-showLines([
-"シナリオデータ（data/scenario.json）を読み込めなかった。",
-"ローカルサーバー経由で開いているか確認してほしい（README参照）。",
-String(err),
-]);
-return;
-}
-enterScene(state.data.startScene);
-el.startButton.focus();
+  try {
+    const res = await fetch("data/scenario.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.data = await res.json();
+  } catch (err) {
+    showLines([
+      "シナリオデータ（data/scenario.json）を読み込めなかった。",
+      "ローカルサーバー経由で開いているか確認してほしい（README参照）。",
+      String(err),
+    ], { log: false });
+    return;
+  }
+  enterScene(state.data.startScene);
+  el.startButton.focus();
 }
 
 el.startButton.addEventListener("click", () => {
-bgm.started = true;
-el.overlay.hidden = true;
-playBgm(bgm.desired);
+  bgm.started = true;
+  el.overlay.hidden = true;
+  playBgm(bgm.desired);
 });
 
 boot();

@@ -2,8 +2,10 @@
 /* 文章途中の演出切替（ADR-0014）の検証:
  * 第1章「はなす：和子（半券を見せる）」で、会話中は民宿みやけ＋和子表示、
  * 「篠原は窓の外を見た。」のページで夕日に染まる海＋人物なしへ切り替わること。
+ * 第2章「はなす：久保田源三（署名簿を見せる）」でも、会話中はドック＋源三、
+ * 章終了の地の文で夕景へ切り替わること。移動の地の文が道中の背景で出ることも確認。
  * セーブ／ロードで切替前後の背景が復元されることも確認する。
- * スクリーンショットは verify/31〜32。
+ * スクリーンショットは verify/31〜34。
  * 実行: NODE_PATH=/tmp/setouchi-verify/node_modules node tools/verify-staged-background.js */
 "use strict";
 const http = require("http");
@@ -153,6 +155,119 @@ async function main() {
   check("load restores kazuko", !v.portraitHidden &&
     (v.portrait || "").includes("kazuko"), v.portrait);
   check("load restores place", v.place.includes("民宿"), v.place);
+
+  // ---- 第2章: 移動の地の文は道中（フェリー）、到着で鉄浜島・港へ ----
+  const pageToEnd = async () => {
+    for (let i = 0; i < 15; i += 1) {
+      s = await game();
+      if (!s.hasNextPage) break;
+      await page.click("#text-window");
+      await page.waitForTimeout(150);
+      await waitPage();
+    }
+  };
+  const pageUntil = async (part) => {
+    for (let i = 0; i < 15; i += 1) {
+      s = await game();
+      if (s.textPageFull.includes(part)) return true;
+      if (!s.hasNextPage) return false;
+      await page.click("#text-window");
+      await page.waitForTimeout(150);
+      await waitPage();
+    }
+    return false;
+  };
+
+  await pageToEnd();
+  check("go tetsuhama", await clickCmd("鉄浜島へ（第2章へ）"));
+  await waitPage();
+  v = await view();
+  check("ferry background during crossing",
+    (v.scene || "").includes("ferry.png"), v.scene);
+  check("reached tetsuhama intro", await pageUntil("造船所の島だ"));
+  v = await view();
+  check("tetsuhama port background on arrival",
+    (v.scene || "").includes("tetsuhama_port.png"), v.scene);
+  check("place is tetsuhama port", v.place.includes("鉄浜島・港"), v.place);
+
+  check("go dock", await clickCmd("鉄浜造船所へ"));
+  await waitPage();
+  await pageToEnd();
+  v = await view();
+  check("dock background", (v.scene || "").includes("dock.png"), v.scene);
+
+  // ドック→下宿: 出発の地の文はドック、到着で下宿へ
+  check("go takuya room", await clickCmd("拓也の下宿へ"));
+  await waitPage();
+  v = await view();
+  check("dock kept while leaving", (v.scene || "").includes("dock.png"), v.scene);
+  check("reached room intro", await pageUntil("拓也の部屋に入った"));
+  v = await view();
+  check("room background on arrival",
+    (v.scene || "").includes("takuya_room.png"), v.scene);
+
+  check("desk diary", await clickCmd("机の引き出し"));
+  await waitPage();
+  check("closet signature", await clickCmd("押し入れ"));
+  await waitPage();
+
+  // 下宿→ドック: 出発の地の文は下宿、到着でドックへ
+  check("back to dock", await clickCmd("造船所へ戻る"));
+  await waitPage();
+  v = await view();
+  check("room kept while leaving",
+    (v.scene || "").includes("takuya_room.png"), v.scene);
+  await pageToEnd();
+  v = await view();
+  check("dock background on return", (v.scene || "").includes("dock.png"), v.scene);
+
+  // ---- 第2章終盤: 会話中はドック＋源三、章終了の地の文で夕景へ ----
+  check("show signature", await clickCmd("署名簿を見せる"));
+  await waitPage();
+  v = await view();
+  s = await game();
+  check("dock background during kubota talk",
+    (v.scene || "").includes("dock.png"), v.scene);
+  check("kubota visible during talk",
+    !v.portraitHidden && (v.portrait || "").includes("kubota"), v.portrait);
+  check("place is dock", v.place.includes("ドック"), v.place);
+  check("speaker kubota", s.speaker === "kubota", s.speaker);
+  check("bgm still explore at dock", (await bgm()).desired === "explore");
+  await shot("33-staged-dock.png");
+
+  await page.click("#save-button");
+  await page.waitForTimeout(200);
+
+  let sawChapterEnd = false;
+  for (let i = 0; i < 15 && !sawChapterEnd; i += 1) {
+    s = await game();
+    if (s.textPageFull.includes("第2章「鉄浜島")) { sawChapterEnd = true; break; }
+    v = await view();
+    check(`dock kept before chapter end ${i}`,
+      (v.scene || "").includes("dock.png"), v.scene);
+    if (!s.hasNextPage) break;
+    await page.click("#text-window");
+    await page.waitForTimeout(150);
+    await waitPage();
+  }
+  check("reached chapter2 end narration", sawChapterEnd);
+  v = await view();
+  s = await game();
+  check("sunset background at chapter2 end",
+    (v.scene || "").includes("sunset.png"), v.scene);
+  check("portrait hidden at chapter2 end", v.portraitHidden);
+  check("place is tetsuhama sunset", v.place.includes("鉄浜島・夕景"), v.place);
+  check("bgm ending at chapter2 end", (await bgm()).desired === "ending");
+  await shot("34-staged-ch2-sunset.png");
+
+  await page.click("#load-button");
+  await page.waitForTimeout(400);
+  await waitPage();
+  v = await view();
+  check("load restores dock", (v.scene || "").includes("dock.png"), v.scene);
+  check("load restores kubota", !v.portraitHidden &&
+    (v.portrait || "").includes("kubota"), v.portrait);
+  check("load restores dock place", v.place.includes("ドック"), v.place);
 
   check("no JS errors", errors.length === 0, errors.join(" | "));
   check("no HTTP errors", bad.length === 0, bad.join(" | "));

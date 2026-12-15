@@ -20,6 +20,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "docs", "keyvisual-suspense-candidates", "suspense-1.png")
 DST = os.path.join(ROOT, "docs", "thumbnail.png")
 TITLE = "瀬戸内の澪標"
+# サブタイトル候補（真相のネタバレなし）:
+#   1. 消えた看護師と、潮の満ち引きの謎  ← 採用。失踪という導入と
+#      謎解きの鍵（時刻表と潮）が一文で伝わる
+#   2. フェリーの半券が語る、島の秘密
+#   3. 島を出た者と、残った者の物語
+SUBTITLE = "消えた看護師と、潮の満ち引きの謎"
 
 # 明朝系（Noto Serif CJK JP Bold）。TTC の JP は index=2。
 FONT_CANDIDATES = [
@@ -134,12 +140,57 @@ def pattern_vertical(base):
     return img
 
 
+def pattern_bottom_right(base):
+    """D: 右下にタイトル＋その下にサブタイトル（安田指示 2026-12-15）。
+
+    右下は桟橋・木箱・ロープで煩雑なため、右下隅へ向かって濃くなる
+    暗グラデーションの座布団を敷く。桟橋の澪（中央右、y≈400-470）や
+    フェリーを隠さないよう、文字ブロックは y≈500 以下に収める。
+    """
+    img = base.copy()
+    # 右下隅へ向かって濃くなるグラデーション
+    grad = Image.new("L", img.size, 0)
+    px = grad.load()
+    for yy in range(img.height):
+        ty = max(0.0, (yy - (img.height - 240)) / 240)
+        for xx in range(img.width):
+            tx = max(0.0, (xx - (img.width - 760)) / 760)
+            px[xx, yy] = int(200 * (ty * ty) * (0.35 + 0.65 * tx))
+    img = Image.composite(Image.new("RGBA", img.size, (6, 10, 18, 255)), img, grad)
+
+    probe = ImageDraw.Draw(img)
+    title_font = load_font(84)
+    title_tracking = 22
+    tw = spaced_width(probe, TITLE, title_font, title_tracking)
+    sub_font = load_font(31)
+    sub_tracking = 5
+    sw = spaced_width(probe, SUBTITLE, sub_font, sub_tracking)
+
+    right = img.width - 44
+    title_x = right - tw
+    title_y = img.height - 168
+    sub_x = right - sw
+    sub_y = title_y + 104
+
+    def draw(d):
+        draw_spaced(d, (title_x, title_y), TITLE, title_font, title_tracking,
+                    fill=(246, 241, 230, 255), stroke_width=3,
+                    stroke_fill=(8, 12, 20, 255))
+        draw_spaced(d, (sub_x, sub_y), SUBTITLE, sub_font, sub_tracking,
+                    fill=(226, 216, 196, 255), stroke_width=2,
+                    stroke_fill=(8, 12, 20, 255))
+
+    img.alpha_composite(text_layer(img.size, draw))
+    return img
+
+
 PATTERNS = {
     "a-top": pattern_top,
     "b-bottom": pattern_bottom,
     "c-vertical": pattern_vertical,
+    "d-bottom-right": pattern_bottom_right,
 }
-ADOPTED = "a-top"
+ADOPTED = "d-bottom-right"
 
 
 def save(img, path):

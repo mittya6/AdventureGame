@@ -18,6 +18,13 @@
  *       "speaker": "okabe",            // シーン入場時に風景の前に立つ人物
  *       "expression": "serious",       // 表情（charactersのexpressionsのキー。省略時は既定表情）
  *       "lines": ["シーン入場時のテキスト", ...],
+ *         // 行は文字列、または演出指定付きオブジェクトでもよい:
+ *         // { "text": "篠原は窓の外を見た。", "image": "img/scene/sunset.png",
+ *         //   "place": "潮見島・夕景", "speaker": null, "bgm": "ending" }
+ *         // その行のページが表示されるタイミングで背景・場所・人物・BGMが
+ *         // 切り替わる（ページはその行の直前で必ず区切られる）。
+ *         // 演出指定のある行を含むテキストでは、移動先シーンの背景・場所・
+ *         // BGMは最初に適用せず、演出指定が決める（最初の行にも指定を書く）。
  *       "commands": [
  *         { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe",
  *           "expression": "smile", "bgm": "tension",
@@ -50,6 +57,11 @@
  *   本文クリック／Enter／スペースで次のページへ進む（続きは▼で示す）
  * - タイプライター表示中のクリックはそのページの全文表示、
  *   全文表示後のクリックで次ページ。バックログには全文が残る
+ *
+ * 文章途中の演出切替（ADR-0014）:
+ * - lines の行オブジェクト {text, image, place, speaker, expression, bgm} で、
+ *   その行のページ表示タイミングに背景・場所・人物・BGMを切り替える
+ * - 演出指定の行の直前で必ずページを区切り、画像はプリロード対象に含める
  */
 
 const state = {
@@ -274,6 +286,16 @@ function preloadAllImages(data) {
   });
   Object.values(data.scenes || {}).forEach((scene) => {
     if (scene.image) rest.push(scene.image);
+    // 文章途中の演出切替（ADR-0014）で使う背景も先読みする
+    const collectStageImages = (lines) => {
+      (lines || []).forEach((entry) => {
+        if (entry && typeof entry === "object" && entry.image) {
+          rest.push(entry.image);
+        }
+      });
+    };
+    collectStageImages(scene.lines);
+    (scene.commands || []).forEach((cmd) => collectStageImages(cmd.lines));
   });
 
   priority.forEach((src) => preloadImage(src));
@@ -316,7 +338,63 @@ const paging = {
   pages: [],       // { text, start, end }（start/end は全文中の位置）
   index: 0,        // 現在ページ
   width: 0,        // 分割時の本文幅（リサイズ検知用）
+  stages: [],      // 文章途中の演出切替 { offset, entry }（ADR-0014）
 };
+
+/* lines の1行分を取り出す。行は文字列、または演出指定付き
+ * オブジェクト {text, image, place, speaker, expression, bgm}。 */
+function lineText(entry) {
+  if (entry && typeof entry === "object") return entry.text || "";
+  return entry || "";
+}
+
+function linesToText(lines) {
+  return (lines || []).map(lineText).join("\n");
+}
+
+/* 演出指定のある行を、全文中の開始位置つきで集める */
+function collectStages(lines) {
+  const stages = [];
+  let offset = 0;
+  (lines || []).forEach((entry) => {
+    const text = lineText(entry);
+    if (entry && typeof entry === "object" &&
+        ["image", "place", "speaker", "expression", "bgm"]
+          .some((key) => entry[key] !== undefined)) {
+      stages.push({ offset, entry });
+    }
+    offset += text.length + 1; // 行間の改行ぶん
+  });
+  return stages;
+}
+
+/* 現在ページまでに到達した最新の演出指定を適用する。
+ * 背景・場所・人物・BGMを、テキストが流れ始める前に切り替える（ADR-0005）。
+ * 画像はプリロード済み（showLines が読み込み完了を待つ）なので即時切替でよい。 */
+function applyStagesForPage(pageStart) {
+  let latest = null;
+  paging.stages.forEach((stage) => {
+    if (stage.offset <= pageStart) latest = stage;
+  });
+  if (!latest) return;
+  const entry = latest.entry;
+  if (entry.image !== undefined) {
+    if (entry.image) {
+      el.sceneImage.src = entry.image;
+      el.sceneImage.hidden = false;
+      state.displayedSceneSrc = entry.image;
+    } else {
+      el.sceneImage.hidden = true;
+      el.sceneImage.removeAttribute("src");
+      state.displayedSceneSrc = null;
+    }
+  }
+  if (entry.place !== undefined) el.place.textContent = entry.place || "";
+  if (entry.speaker !== undefined) {
+    portraitPlan(entry.speaker, entry.expression).apply();
+  }
+  if (entry.bgm !== undefined) requestBgm(entry.bgm);
+}
 // 画像読み込み待ちで保留中の表示 { seq, applyImages, full, pageIndex }
 let pendingDisplay = null;
 let displaySeq = 0;
@@ -361,14 +439,22 @@ function paginateText(full) {
   const availHeight = el.text.clientHeight -
     parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const pages = [];
+  // 演出切替の行（ADR-0014）の直前では必ずページを区切る。
+  // 切替タイミングが「その文のページが表示されたとき」になるため。
+  const breaks = paging.stages.map((s) => s.offset)
+    .filter((offset) => offset > 0 && offset < full.length)
+    .sort((a, b) => a - b);
   let pos = 0;
   while (pos < full.length) {
     while (pos < full.length && full[pos] === "\n") pos += 1;
     if (pos >= full.length) break;
-    const rest = full.slice(pos);
+    const nextBreak = breaks.find((offset) => offset > pos);
+    const limit = nextBreak === undefined ? full.length : nextBreak;
+    const rest = full.slice(pos, limit);
     if (measureFits(rest.replace(/\n+$/, ""), availHeight)) {
-      pages.push({ text: rest.replace(/\n+$/, ""), start: pos, end: full.length });
-      break;
+      pages.push({ text: rest.replace(/\n+$/, ""), start: pos, end: limit });
+      pos = limit;
+      continue;
     }
     // 枠に収まる最長の接頭辞を二分探索で探す
     let lo = 1;
@@ -395,6 +481,8 @@ function renderPage(index, instant) {
   clearInterval(typewriter.timer);
   typewriter.timer = null;
   paging.index = Math.max(0, Math.min(index, paging.pages.length - 1));
+  // 演出切替（ADR-0014）はテキストが流れ始める前に適用する
+  applyStagesForPage(paging.pages[paging.index].start);
   const pageText = paging.pages[paging.index].text;
   typewriter.full = pageText;
   const speed = settings.textSpeed;
@@ -501,7 +589,8 @@ function pushBacklog(head, text) {
 function showLines(lines, opts) {
   const options = opts || {};
   state.currentLines = (lines || []).slice();
-  const full = state.currentLines.join("\n");
+  paging.stages = collectStages(state.currentLines);
+  const full = linesToText(state.currentLines);
   if (options.log !== false && full) {
     const head = options.head !== undefined
       ? options.head
@@ -511,7 +600,18 @@ function showLines(lines, opts) {
   displaySeq += 1;
   const seq = displaySeq;
   pendingDisplay = null;
-  const waiting = [...new Set(options.images || [])]
+  // 演出切替で使う背景・人物画像も、テキスト開始前に揃える（ADR-0005/0014）
+  const stageImages = [];
+  paging.stages.forEach(({ entry }) => {
+    if (entry.image) stageImages.push(entry.image);
+    if (entry.speaker) {
+      const def = state.data && state.data.characters
+        ? state.data.characters[entry.speaker] : null;
+      const src = characterImage(def, entry.expression);
+      if (src) stageImages.push(src);
+    }
+  });
+  const waiting = [...new Set([...(options.images || []), ...stageImages])]
     .filter((src) => src && !imageSettled(src));
   if (waiting.length === 0) {
     if (options.applyImages) options.applyImages();
@@ -663,12 +763,18 @@ function enterScene(sceneId, opts) {
   const portrait = portraitPlan(
     options.speaker !== undefined ? options.speaker : scene.speaker,
     options.expression !== undefined ? options.expression : scene.expression);
+  const lines = options.lines !== undefined ? options.lines : scene.lines;
+  // 文章途中に演出切替（ADR-0014）がある場合は、移動先シーンの背景・場所・
+  // BGMを最初に適用せず、演出指定の行が決める（例: 民宿で話してから夕景へ）。
+  const stages = collectStages(lines);
+  const stagedVisuals = stages.length > 0;
+  const stagedBgm = stages.some(({ entry }) => entry.bgm !== undefined);
   const sceneUnchanged = !!scene.image && !el.sceneImage.hidden &&
     state.displayedSceneSrc === scene.image;
   // 章・場所・背景・人物はまとめて切り替え、その後にテキストを流す
   const applyImages = () => {
     el.chapter.textContent = scene.chapter || "";
-    el.place.textContent = scene.place || "";
+    if (!stagedVisuals) el.place.textContent = scene.place || "";
     if (scene.theme) {
       if (scene.theme.sky) {
         el.sky.style.background =
@@ -679,26 +785,29 @@ function enterScene(sceneId, opts) {
           `linear-gradient(${scene.theme.sea[0]}, ${scene.theme.sea[1]})`;
       }
     }
-    if (scene.image) {
-      el.sceneImage.src = scene.image;
-      el.sceneImage.hidden = false;
-      state.displayedSceneSrc = scene.image;
-    } else {
-      el.sceneImage.hidden = true;
-      el.sceneImage.removeAttribute("src");
-      state.displayedSceneSrc = null;
+    if (!stagedVisuals) {
+      if (scene.image) {
+        el.sceneImage.src = scene.image;
+        el.sceneImage.hidden = false;
+        state.displayedSceneSrc = scene.image;
+      } else {
+        el.sceneImage.hidden = true;
+        el.sceneImage.removeAttribute("src");
+        state.displayedSceneSrc = null;
+      }
     }
     portrait.apply();
   };
-  const lines = options.lines !== undefined ? options.lines : scene.lines;
   showLines(lines, {
     log: options.log,
     head: scene.place || speakerName(state.currentSpeaker),
-    images: [sceneUnchanged ? null : scene.image, portrait.src],
+    images: [stagedVisuals || sceneUnchanged ? null : scene.image, portrait.src],
     applyImages,
     pageIndex: options.pageIndex,
   });
-  requestBgm(options.bgm !== undefined ? options.bgm : scene.bgm);
+  if (!stagedBgm) {
+    requestBgm(options.bgm !== undefined ? options.bgm : scene.bgm);
+  }
   renderMenu();
 }
 
@@ -913,7 +1022,7 @@ window.__gameState = () => ({
   speaker: state.currentSpeaker,
   expression: state.currentExpression,
   textShown: el.textBody.textContent,
-  textFull: state.currentLines.join("\n"),
+  textFull: linesToText(state.currentLines),
   textPageFull: typewriter.full,
   pageIndex: paging.index,
   pageCount: paging.pages.length,
@@ -978,7 +1087,7 @@ el.startButton.addEventListener("click", () => {
   playBgm(bgm.desired);
   // オーバーレイの裏で流れ終わっていた導入文は、開始後に流し直す
   if (!pendingDisplay && !typewriter.timer && state.currentLines.length > 0) {
-    renderText(state.currentLines.join("\n"));
+    renderText(linesToText(state.currentLines));
   }
 });
 

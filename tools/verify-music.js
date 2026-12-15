@@ -97,7 +97,16 @@ async function main() {
   await page.screenshot({ path: path.join(ROOT, "verify/12-tension-music.png") });
 
   check("半券を見せる", await clickCmd("半券を見せる"));
-  await expectTrack("章終了=ending「夕凪」", "ending");
+  // ADR-0014: 会話中は民宿のexplore継続、「窓の外」のページでendingへ
+  await expectTrack("半券の会話中=explore継続", "explore");
+  for (let i = 0; i < 10; i += 1) {
+    const gs = await page.evaluate(() => window.__gameState());
+    if (gs.textPageFull.includes("窓の外") || !gs.hasNextPage) break;
+    await page.click("#text-window");
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(900); // フェード完了待ち
+  await expectTrack("窓の外・章終了=ending「夕凪」", "ending");
   await page.screenshot({ path: path.join(ROOT, "verify/13-ending-music.png") });
 
   // ミュートと音量

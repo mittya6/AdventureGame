@@ -273,3 +273,12 @@
 - 検証：全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。人物24点・背景13点のコンタクトシートとスクリーンショット verify/25（篠原・フェリー）・26（岡部・港）・44（澪・祭りの通り）で中央表示・顔位置・画風統一を目視確認。
 - パッケージ画像とキャラクター設定画は今回も対象外。
 - git pushは未実施（親が実施）。
+
+## 2026-12-16 風景のみ手描き水彩へ作り直し
+
+- 安田承認：風景画は提示画像の画風（手描き・水彩質感、リアル寄りの海と空、抑えた色調）で作り、キャラクターはいったん置いておいて風景だけ変更した版を公開する（ADR-0024、ADR-0023の背景画風を置き換え）。
+- 全背景13枚を作り直し（原画 `materials/landscape-watercolor-scenes/*.webp`、表示用1008×567リサイズ・減色）。場所・構図・時間帯は維持、人物・読める文字なしをコンタクトシートで目視確認。キャラクターは未変更。
+- 旧背景は `materials/pre-landscape-watercolor-2026-12-16/` に退避。背景画像URLを `?v=20261216b` に更新。
+- 一部背景は参照画風の明度に寄せたため旧版よりやや明るい。暗さ調整の要否は安田の実画面確認後。
+- git pushは未実施（親が実施）。
+- 検証：全verify PASS／FAIL 0：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。

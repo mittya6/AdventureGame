@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""『瀬戸内の澪標』パッケージ画像にタイトル文字を合成する。
+
+原画（文字なし）docs/keyvisual-suspense-candidates/suspense-1.png から
+docs/thumbnail.png を作り直す。画像生成AIで文字を入れると崩れるため、
+Pillow で明朝系フォントを影・縁取り付きで合成する。
+
+使い方:
+    python3 tools/make_thumbnail_title.py            # 採用パターンを thumbnail.png へ
+    python3 tools/make_thumbnail_title.py --candidates /tmp/dir
+        # 候補3パターンを指定フォルダへ書き出す（目視比較用）
+"""
+import argparse
+import os
+import sys
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "docs", "keyvisual-suspense-candidates", "suspense-1.png")
+DST = os.path.join(ROOT, "docs", "thumbnail.png")
+TITLE = "瀬戸内の澪標"
+
+# 明朝系（Noto Serif CJK JP Bold）。TTC の JP は index=2。
+FONT_CANDIDATES = [
+    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 2),
+    ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
+]
+
+
+def load_font(size):
+    for path, index in FONT_CANDIDATES:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size, index=index)
+    raise SystemExit("明朝系フォントが見つからない")
+
+
+def text_layer(size, draw_fn):
+    """透明レイヤーに描いて影（ぼかした黒）を付けた画像を返す。"""
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw_fn(ImageDraw.Draw(layer))
+    shadow = Image.new("RGBA", size, (0, 0, 0, 0))
+    alpha = layer.split()[3].point(lambda a: int(a * 0.85))
+    shadow.putalpha(alpha)
+    shadow = Image.composite(
+        Image.new("RGBA", size, (5, 8, 14, 255)), shadow, alpha
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(6))
+    shadow.alpha_composite(layer)
+    return shadow
+
+
+def draw_spaced(draw, xy, text, font, tracking, fill, stroke_width, stroke_fill):
+    """字間を空けて横書きする。戻り値は描画幅。"""
+    x, y = xy
+    for ch in text:
+        draw.text(
+            (x, y), ch, font=font, fill=fill,
+            stroke_width=stroke_width, stroke_fill=stroke_fill,
+        )
+        x += draw.textlength(ch, font=font) + tracking
+    return x - tracking - xy[0]
+
+
+def spaced_width(draw, text, font, tracking):
+    return sum(draw.textlength(c, font=font) for c in text) + tracking * (len(text) - 1)
+
+
+def pattern_top(base):
+    """A: 上部・空の余白に横書き（中央やや右、篠原の頭を避ける）。"""
+    img = base.copy()
+    font = load_font(92)
+    tracking = 26
+    probe = ImageDraw.Draw(img)
+    w = spaced_width(probe, TITLE, font, tracking)
+    # 篠原の頭（左〜中央）が下にあるので、右寄せで空に収める
+    x = img.width - 48 - w
+    y = 36
+
+    def draw(d):
+        draw_spaced(d, (x, y), TITLE, font, tracking,
+                    fill=(243, 238, 226, 255), stroke_width=3,
+                    stroke_fill=(10, 14, 22, 255))
+
+    img.alpha_composite(text_layer(img.size, draw))
+    return img
+
+
+def pattern_bottom(base):
+    """B: 下部・海の上に横書き＋暗いグラデーション帯。"""
+    img = base.copy()
+    # 下部に暗グラデーションを敷く
+    grad = Image.new("L", (1, img.height), 0)
+    for yy in range(img.height):
+        t = max(0.0, (yy - (img.height - 210)) / 210)
+        grad.putpixel((0, yy), int(185 * t * t))
+    grad = grad.resize(img.size)
+    img = Image.composite(Image.new("RGBA", img.size, (6, 10, 18, 255)), img, grad)
+
+    font = load_font(88)
+    tracking = 30
+    probe = ImageDraw.Draw(img)
+    w = spaced_width(probe, TITLE, font, tracking)
+    x = (img.width - w) / 2 + 90  # 篠原（左下）を避けて少し右へ
+    y = img.height - 148
+
+    def draw(d):
+        draw_spaced(d, (x, y), TITLE, font, tracking,
+                    fill=(246, 241, 230, 255), stroke_width=3,
+                    stroke_fill=(8, 12, 20, 255))
+
+    img.alpha_composite(text_layer(img.size, draw))
+    return img
+
+
+def pattern_vertical(base):
+    """C: 右端に縦書き（パッケージの背表紙風）。"""
+    img = base.copy()
+    font = load_font(76)
+    tracking = 20
+    x = img.width - 128
+    y = 44
+
+    def draw(d):
+        cy = y
+        for ch in TITLE:
+            d.text(
+                (x, cy), ch, font=font, fill=(243, 238, 226, 255),
+                stroke_width=3, stroke_fill=(10, 14, 22, 255),
+            )
+            cy += font.size + tracking
+
+    img.alpha_composite(text_layer(img.size, draw))
+    return img
+
+
+PATTERNS = {
+    "a-top": pattern_top,
+    "b-bottom": pattern_bottom,
+    "c-vertical": pattern_vertical,
+}
+ADOPTED = "a-top"
+
+
+def save(img, path):
+    # 元画像と同じく減色して容量を抑える（1200x675 維持）
+    img.convert("RGB").quantize(colors=256, method=Image.MEDIANCUT).save(
+        path, optimize=True
+    )
+    print(f"wrote {path} ({os.path.getsize(path)} bytes)")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--candidates", metavar="DIR",
+                    help="候補3パターンをこのフォルダへ書き出す")
+    ap.add_argument("--pattern", choices=sorted(PATTERNS), default=ADOPTED,
+                    help="thumbnail.png に採用するパターン")
+    args = ap.parse_args()
+
+    base = Image.open(SRC).convert("RGBA")
+    assert base.size == (1200, 675), base.size
+
+    if args.candidates:
+        os.makedirs(args.candidates, exist_ok=True)
+        for name, fn in PATTERNS.items():
+            save(fn(base), os.path.join(args.candidates, f"title-{name}.png"))
+        return
+
+    save(PATTERNS[args.pattern](base), DST)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

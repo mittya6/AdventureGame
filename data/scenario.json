@@ -1,31 +1,75 @@
 {
   "characters": {
     "aoi": {
-      "image": "img/character/aoi.png",
+      "defaultExpression": "normal",
+      "expressions": {
+        "normal": "img/character/aoi/normal.png",
+        "smile": "img/character/aoi/smile.png",
+        "surprised": "img/character/aoi/surprised.png"
+      },
       "name": "白石葵"
     },
     "kazuko": {
-      "image": "img/character/kazuko.png",
+      "defaultExpression": "normal",
+      "expressions": {
+        "angry": "img/character/kazuko/angry.png",
+        "normal": "img/character/kazuko/normal.png",
+        "smile": "img/character/kazuko/smile.png"
+      },
       "name": "三宅和子"
     },
     "kubota": {
-      "image": "img/character/kubota.png",
+      "defaultExpression": "normal",
+      "expressions": {
+        "angry": "img/character/kubota/angry.png",
+        "normal": "img/character/kubota/normal.png",
+        "smile": "img/character/kubota/smile.png"
+      },
       "name": "久保田源三"
     },
     "mio": {
-      "image": "img/character/mio.png",
+      "defaultExpression": "smile",
+      "expressions": {
+        "sad": "img/character/mio/sad.png",
+        "smile": "img/character/mio/smile.png",
+        "surprised": "img/character/mio/surprised.png"
+      },
       "name": "三宅澪"
     },
     "okabe": {
-      "image": "img/character/okabe.png",
+      "defaultExpression": "normal",
+      "expressions": {
+        "normal": "img/character/okabe/normal.png",
+        "serious": "img/character/okabe/serious.png",
+        "smile": "img/character/okabe/smile.png"
+      },
       "name": "岡部茂"
     },
     "shinohara": {
-      "image": "img/character/shinohara.png",
+      "defaultExpression": "normal",
+      "expressions": {
+        "angry": "img/character/shinohara/angry.png",
+        "normal": "img/character/shinohara/normal.png",
+        "smile": "img/character/shinohara/smile.png"
+      },
       "name": "篠原圭"
     },
+    "takuya": {
+      "defaultExpression": "smile",
+      "expressions": {
+        "sad": "img/character/takuya/sad.png",
+        "serious": "img/character/takuya/serious.png",
+        "smile": "img/character/takuya/smile.png"
+      },
+      "name": "大西拓也"
+    },
     "todo": {
-      "image": "img/character/todo.png",
+      "defaultExpression": "normal",
+      "expressions": {
+        "angry": "img/character/todo/angry.png",
+        "normal": "img/character/todo/normal.png",
+        "smile": "img/character/todo/smile.png"
+      },
       "name": "藤堂誠一"
     }
   },
@@ -149,6 +193,7 @@
           "setFlag": "checked_dock"
         },
         {
+          "expression": "normal",
           "label": "はなす：久保田源三",
           "lines": [
             "「あんたが和子さんの言っとった刑事か。わしは久保田源三。昔ここの所長をしとった」",
@@ -170,6 +215,7 @@
           "setFlag": "saw_land_sale"
         },
         {
+          "expression": "angry",
           "goto": "chapter2_end",
           "label": "はなす：久保田源三（署名簿を見せる）",
           "lines": [
@@ -218,6 +264,7 @@
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
+          "expression": "normal",
           "giveItem": "letter",
           "label": "しらべる：和子からの手紙",
           "lines": [
@@ -244,6 +291,7 @@
           ]
         }
       ],
+      "expression": "normal",
       "image": "img/scene/ferry.png",
       "lines": [
         "瀬戸内の海は、思っていたより穏やかだった。",
@@ -268,6 +316,7 @@
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
+          "expression": "angry",
           "label": "はなす：和子",
           "lines": [
             "「遠いところを、ありがとうございます。……澪は家出なんかじゃありません」",
@@ -294,6 +343,7 @@
           "setFlag": "found_ticket"
         },
         {
+          "expression": "normal",
           "goto": "chapter1_end",
           "label": "はなす：和子（半券を見せる）",
           "lines": [
@@ -314,6 +364,7 @@
           ]
         }
       ],
+      "expression": "normal",
       "image": "img/scene/minshuku.png",
       "lines": [
         "民宿「みやけ」。玄関先に、干した魚と、植木鉢の花。",
@@ -337,6 +388,7 @@
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
+          "expression": "serious",
           "label": "はなす：岡部船長",
           "lines": [
             "「あんたが東京の刑事さんか。和子さんから聞いとるよ」",
@@ -466,6 +518,7 @@
       "chapter": "第2章 鉄浜島――錆びたドック",
       "commands": [
         {
+          "expression": "serious",
           "label": "はなす：岡部船長",
           "lines": [
             "「拓也くんの事故か……。あの晩は、風も波も穏やかだったよ」",

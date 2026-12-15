@@ -15,10 +15,12 @@
  *       "theme": { "sky": ["#...", "#..."], "sea": ["#...", "#..."] },
  *       "image": "img/scene/port.png",  // 情景画（省略時はthemeのグラデーション）
  *       "bgm": "explore",              // 場面の曲ID（musicのキー。省略時は前の曲を継続）
- *       "speaker": "okabe",            // シーン入場時に表示するキャラ画
+ *       "speaker": "okabe",            // シーン入場時に風景の前に立つ人物
+ *       "expression": "serious",       // 表情（charactersのexpressionsのキー。省略時は既定表情）
  *       "lines": ["シーン入場時のテキスト", ...],
  *       "commands": [
- *         { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe", "bgm": "tension",
+ *         { "label": "はなす：岡部船長", "lines": [...], "speaker": "okabe",
+ *           "expression": "smile", "bgm": "tension",
  *           "setFlag": "heard_captain", "giveItem": "ticket",
  *           "goto": "port",
  *           "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..." }
@@ -34,8 +36,12 @@
  * - 既読マーク: 一度選んだコマンドに✓と色変化。シーンごとに保持し、
  *   同じシーンに戻っても残る（調べ直しの防止）
  *
+ * 人物表示（ADR-0012）:
+ * - 人物は風景の前に立つ透過バストアップ。表情は characters の
+ *   expressions（表情名→画像）から speaker＋expression で選ぶ
+ *
  * 画像表示（ADR-0005）:
- * - 人物・背景画像は起動時（開始オーバーレイ表示中）にプリロードする
+ * - 人物（全表情）・背景画像は起動時（開始オーバーレイ表示中）にプリロードする
  * - 画像が切り替わる場面では、読み込み完了→画像切替→テキスト開始の順を保証する
  * - 読み込み失敗時はテキストを止めずに進める
  */
@@ -51,6 +57,7 @@ const state = {
   visited: {},          // sceneId -> Set(コマンドlabel)
   currentLines: [],     // 現在表示中（または表示予定）のテキスト
   currentSpeaker: null, // 現在の話者ID
+  currentExpression: null, // 現在の表情名
   displayedPortraitSrc: null, // 実際に画面に出ている人物画像
   displayedSceneSrc: null,    // 実際に画面に出ている背景画像
 };
@@ -249,10 +256,12 @@ function preloadAllImages(data) {
   if (start.image) priority.push(start.image);
   const startSpeaker = start.speaker && data.characters
     ? data.characters[start.speaker] : null;
-  if (startSpeaker && startSpeaker.image) priority.push(startSpeaker.image);
+  const startSrc = characterImage(startSpeaker, start.expression);
+  if (startSrc) priority.push(startSrc);
 
   const rest = [];
   Object.values(data.characters || {}).forEach((def) => {
+    Object.values(def.expressions || {}).forEach((src) => rest.push(src));
     if (def.image) rest.push(def.image);
   });
   Object.values(data.scenes || {}).forEach((scene) => {
@@ -388,14 +397,25 @@ function showLines(lines, opts) {
   });
 }
 
+/* 人物の表情画像を解決する。指定表情がなければ既定表情→normal→先頭の順。
+ * expressions がない旧形式（imageのみ）にも対応する。 */
+function characterImage(def, expression) {
+  if (!def) return null;
+  const exprs = def.expressions || {};
+  return exprs[expression] || exprs[def.defaultExpression] ||
+    exprs.normal || Object.values(exprs)[0] || def.image || null;
+}
+
 /* 話者ポートレートの切替計画を返す。
  * { src: 待つべき画像src（変わらない場合はnull）, apply: 実切替 } */
-function portraitPlan(speakerId) {
+function portraitPlan(speakerId, expression) {
   state.currentSpeaker = speakerId || null;
+  state.currentExpression = expression || null;
   const def = speakerId && state.data.characters
     ? state.data.characters[speakerId]
     : null;
-  if (!def || !def.image) {
+  const src = characterImage(def, expression);
+  if (!def || !src) {
     return {
       src: null,
       apply() {
@@ -405,21 +425,17 @@ function portraitPlan(speakerId) {
     };
   }
   const unchanged = !el.portraitBox.hidden &&
-    state.displayedPortraitSrc === def.image;
+    state.displayedPortraitSrc === src;
   return {
-    src: unchanged ? null : def.image,
+    src: unchanged ? null : src,
     apply() {
-      el.portrait.src = def.image;
+      el.portrait.src = src;
       el.portrait.alt = def.name || "";
       el.portraitName.textContent = def.name || "";
       el.portraitBox.hidden = false;
-      state.displayedPortraitSrc = def.image;
+      state.displayedPortraitSrc = src;
     },
   };
-}
-
-function showPortrait(speakerId) {
-  portraitPlan(speakerId).apply();
 }
 
 function commandVisible(cmd) {
@@ -497,6 +513,7 @@ function renderMenuSelection() {
 /* enterScene(sceneId, opts)
  * opts.lines: 表示テキストの上書き（移動コマンドの文＋導入文、ロード復元）
  * opts.speaker: 話者の上書き
+ * opts.expression: 表情の上書き
  * opts.log === false: バックログに積まない（ロード復元時）
  * opts.bgm: 曲IDの上書き（ロード復元時） */
 function enterScene(sceneId, opts) {
@@ -509,7 +526,8 @@ function enterScene(sceneId, opts) {
   state.sceneId = sceneId;
   state.selected = 0;
   const portrait = portraitPlan(
-    options.speaker !== undefined ? options.speaker : scene.speaker);
+    options.speaker !== undefined ? options.speaker : scene.speaker,
+    options.expression !== undefined ? options.expression : scene.expression);
   const sceneUnchanged = !!scene.image && !el.sceneImage.hidden &&
     state.displayedSceneSrc === scene.image;
   // 章・場所・背景・人物はまとめて切り替え、その後にテキストを流す
@@ -571,10 +589,11 @@ function executeCommand(index) {
     enterScene(cmd.goto, {
       lines,
       speaker: cmd.speaker !== undefined ? cmd.speaker : undefined,
+      expression: cmd.expression !== undefined ? cmd.expression : undefined,
     });
     return;
   }
-  const portrait = portraitPlan(cmd.speaker);
+  const portrait = portraitPlan(cmd.speaker, cmd.expression);
   showLines(cmd.lines, {
     images: [portrait.src],
     applyImages: portrait.apply,
@@ -701,6 +720,7 @@ function saveGame() {
     visited,
     currentLines: state.currentLines,
     currentSpeaker: state.currentSpeaker,
+    currentExpression: state.currentExpression,
     bgm: bgm.desired,
   };
   try {
@@ -731,6 +751,7 @@ function loadGame() {
   enterScene(data.sceneId, {
     lines: data.currentLines || [],
     speaker: data.currentSpeaker || null,
+    expression: data.currentExpression || null,
     bgm: data.bgm || undefined,
     log: false,
   });
@@ -751,6 +772,8 @@ window.__gameState = () => ({
   visited: Object.fromEntries(
     Object.entries(state.visited).map(([k, v]) => [k, [...v]])),
   textSpeed: settings.textSpeed,
+  speaker: state.currentSpeaker,
+  expression: state.currentExpression,
   textShown: el.text.textContent,
   textFull: state.currentLines.join("\n"),
   pendingImage: !!pendingDisplay,

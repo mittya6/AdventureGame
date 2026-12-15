@@ -1,0 +1,198 @@
+#!/usr/bin/env node
+/* 人物の風景前表示と表情切替（ADR-0012）の検証:
+ * - 人物が情景（scene-view）の中に重なって立ち、下端が情景の下端にそろう
+ * - speaker＋expression で表情画像が切り替わる（和子 normal→angry、岡部 serious）
+ * - 話者なしコマンドでは人物が隠れる
+ * - シナリオの全表情画像ファイルが存在する
+ * - スマホ幅で横スクロールが出ない
+ * 実行: NODE_PATH=/tmp/setouchi-verify/node_modules node tools/verify-expression.js
+ * （playwright-core と chromium_headless_shell が必要） */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright-core");
+
+const ROOT = path.dirname(__dirname);
+const EXE = process.env.CHROMIUM_EXE ||
+  path.join(process.env.HOME,
+    ".cache/ms-playwright/chromium_headless_shell-1259/" +
+    "chrome-headless-shell-linux64/chrome-headless-shell");
+const MIME = { ".html": "text/html", ".js": "text/javascript",
+  ".css": "text/css", ".json": "application/json", ".png": "image/png",
+  ".ogg": "audio/ogg", ".mid": "audio/midi" };
+
+let pass = 0, fail = 0;
+function check(name, ok, extra) {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? " " + extra : ""}`);
+  if (ok) pass += 1; else fail += 1;
+}
+
+async function main() {
+  // データ整合: 全表情ファイルが存在し、expression指定が解決できる
+  const data = JSON.parse(fs.readFileSync(
+    path.join(ROOT, "data/scenario.json"), "utf8"));
+  let exprFiles = 0, exprMissing = [];
+  Object.values(data.characters).forEach((def) => {
+    Object.values(def.expressions || {}).forEach((src) => {
+      exprFiles += 1;
+      if (!fs.existsSync(path.join(ROOT, src))) exprMissing.push(src);
+    });
+  });
+  check("全表情画像ファイルが存在する",
+    exprFiles === 24 && exprMissing.length === 0,
+    `${exprFiles} files missing=${exprMissing.join(",")}`);
+  let badAssign = [];
+  Object.entries(data.scenes).forEach(([sceneId, scene]) => {
+    const targets = [{ speaker: scene.speaker, expression: scene.expression },
+      ...(scene.commands || [])];
+    targets.forEach((t) => {
+      if (t.expression && (!t.speaker ||
+          !(data.characters[t.speaker].expressions || {})[t.expression])) {
+        badAssign.push(`${sceneId}:${t.speaker}/${t.expression}`);
+      }
+    });
+  });
+  check("expression指定が全て解決できる", badAssign.length === 0,
+    badAssign.join(","));
+
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split("?")[0]);
+    const file = path.join(ROOT, url === "/" ? "index.html" : url);
+    fs.readFile(file, (err, body) => {
+      if (err) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, {
+        "Content-Type": MIME[path.extname(file)] || "application/octet-stream",
+        "Cache-Control": "no-store",
+      });
+      res.end(body);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+
+  const browser = await chromium.launch({
+    executablePath: EXE,
+    args: ["--autoplay-policy=no-user-gesture-required"],
+  });
+  const context = await browser.newContext({ viewport: { width: 900, height: 1080 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+
+  const clickCmd = async (labelPart) => {
+    const btns = page.locator("#command-menu button");
+    for (let i = 0; i < await btns.count(); i += 1) {
+      if ((await btns.nth(i).textContent()).includes(labelPart)) {
+        await btns.nth(i).click();
+        return true;
+      }
+    }
+    return false;
+  };
+  const waitText = async () => {
+    await page.waitForFunction(() => {
+      const s = window.__gameState();
+      return !s.pendingImage && s.textShown === s.textFull;
+    }, null, { timeout: 15000 });
+  };
+  const portraitInfo = () => page.evaluate(() => {
+    const box = document.getElementById("portrait-box");
+    const scene = document.getElementById("scene-view");
+    const img = document.getElementById("portrait");
+    const br = box.getBoundingClientRect();
+    const sr = scene.getBoundingClientRect();
+    return {
+      hidden: box.hidden,
+      src: img.getAttribute("src"),
+      inScene: scene.contains(box),
+      bottomGap: Math.round(sr.bottom - br.bottom),
+      heightRatio: br.height / sr.height,
+      leftGap: Math.round(br.left - sr.left),
+      state: window.__gameState(),
+    };
+  });
+
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  await page.click("#start-button");
+  await waitText();
+
+  // 開始シーン: 篠原 normal が風景の前に立つ
+  let info = await portraitInfo();
+  check("開始時: 篠原normalが表示",
+    !info.hidden && info.src === "img/character/shinohara/normal.png" &&
+    info.state.speaker === "shinohara" && info.state.expression === "normal",
+    JSON.stringify(info.src));
+  check("人物が情景の中に重なり下端がそろう",
+    info.inScene && Math.abs(info.bottomGap) <= 2 &&
+    info.heightRatio > 0.85 && info.leftGap >= 0 && info.leftGap < 60,
+    `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} left=${info.leftGap}`);
+  await page.screenshot({ path: path.join(ROOT, "verify/25-expression-ferry.png") });
+
+  // 話者なしコマンドでは人物が隠れる
+  await clickCmd("しらべる：海と島々");
+  await waitText();
+  info = await portraitInfo();
+  check("話者なしでは人物が隠れる", info.hidden === true);
+
+  // 港→岡部 serious
+  await clickCmd("潮見島に到着する");
+  await waitText();
+  await clickCmd("はなす：岡部船長");
+  await waitText();
+  info = await portraitInfo();
+  check("岡部seriousに切り替わる",
+    !info.hidden && info.src === "img/character/okabe/serious.png" &&
+    info.state.expression === "serious", JSON.stringify(info.src));
+  await page.screenshot({ path: path.join(ROOT, "verify/26-expression-okabe.png") });
+
+  // 民宿→和子 normal、会話で angry
+  await clickCmd("民宿「みやけ」へ");
+  await waitText();
+  info = await portraitInfo();
+  check("民宿入場: 和子normal",
+    info.src === "img/character/kazuko/normal.png", JSON.stringify(info.src));
+  await clickCmd("はなす：和子");
+  await waitText();
+  info = await portraitInfo();
+  check("和子angry（決意）に切り替わる",
+    info.src === "img/character/kazuko/angry.png" &&
+    info.state.expression === "angry", JSON.stringify(info.src));
+  await page.screenshot({ path: path.join(ROOT, "verify/27-expression-kazuko.png") });
+
+  // セーブ→表情を変えてからロードで表情も戻る
+  await page.click("#save-button");
+  await page.waitForTimeout(200);
+  await clickCmd("港へ戻る");
+  await waitText();
+  await page.click("#load-button");
+  await waitText();
+  info = await portraitInfo();
+  check("ロードで表情も復元される",
+    info.src === "img/character/kazuko/angry.png", JSON.stringify(info.src));
+
+  // スマホ幅: 横スクロールなし・人物が情景内
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const mobile = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  info = await portraitInfo();
+  check("スマホ幅で横スクロールなし・人物は情景内",
+    mobile.scrollW <= mobile.innerW && info.inScene &&
+    Math.abs(info.bottomGap) <= 2,
+    JSON.stringify(mobile));
+  await page.screenshot({ path: path.join(ROOT, "verify/28-expression-mobile.png") });
+
+  check("JSエラーなし", errors.length === 0, errors.join(" | "));
+  await context.close();
+  await browser.close();
+  server.close();
+  console.log(`\n${pass} PASS / ${fail} FAIL`);
+  process.exit(fail === 0 ? 0 : 1);
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });

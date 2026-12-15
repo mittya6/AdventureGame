@@ -43,7 +43,7 @@ async function main() {
       });
       res.end(data);
     });
-    if (url.endsWith("img/character/okabe.png")) {
+    if (url.endsWith("img/character/okabe/serious.png")) {
       if (okabeMode === "404") { res.writeHead(404); res.end(); return; }
       setTimeout(send, 4000);
       return;
@@ -161,11 +161,11 @@ async function main() {
   // プリロード: 全キャラ＋全背景がキャッシュに載っている
   await page.waitForFunction(() => {
     const s = window.__imageState();
-    return s.loaded.length >= 14;
+    return s.loaded.length >= 31;
   }, null, { timeout: 10000 });
   const images = await page.evaluate(() => window.__imageState());
-  check("全画像（キャラ7＋背景7）がプリロード済み",
-    images.loaded.length >= 14 && images.failed.length === 0,
+  check("全画像（表情24＋背景7）がプリロード済み",
+    images.loaded.length >= 31 && images.failed.length === 0,
     `loaded=${images.loaded.length} cached=${images.cached.length}`);
   check("JSエラーなし（遅延ケース）", errors.length === 0, errors.join(" | "));
   await context.close();

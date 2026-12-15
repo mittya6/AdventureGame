@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""設定画（materials/character-sheets/）の表情差分バストアップを切り出し、
+背景を透過して img/character/<name>/<expression>.png に保存する（ADR-0012）。
+
+- 切り出し範囲は設定画の構成（左に全身、右に表情差分3つ）に合わせた固定比率。
+  設定画を作り直したら BOXES の見直しと目視確認が必要。
+- 背景除去は rembg（u2net_human_seg）。隣の表情差分が端に写り込む場合は、
+  中央の人物とつながっていない成分を落として除去する。
+- 下端は風景に溶けるようアルファをグラデーションで落とす。
+実行: python3 tools/make_expression_cutouts.py
+（rembg[cpu] と Pillow が必要。初回はモデルをダウンロードする）
+"""
+import os
+from collections import deque
+
+import numpy as np
+from PIL import Image, ImageFilter
+from rembg import new_session, remove
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# name -> [(expression, (x0, y0, x1, y1) 比率), ...]（設定画の表情差分の並び順）
+BOXES = {
+    "shinohara": [("normal", (.585, .02, .895, .335)),
+                  ("smile", (.585, .345, .895, .655)),
+                  ("angry", (.585, .665, .895, .985))],
+    "kubota": [("normal", (.605, .02, .915, .335)),
+               ("smile", (.605, .345, .915, .655)),
+               ("angry", (.605, .665, .915, .985))],
+    "kazuko": [("normal", (.30, .20, .50, .72)),
+               ("smile", (.54, .20, .74, .72)),
+               ("angry", (.78, .20, .98, .72))],
+    "aoi": [("normal", (.30, .24, .505, .77)),
+            ("smile", (.54, .24, .745, .77)),
+            ("surprised", (.78, .24, .985, .77))],
+    "todo": [("smile", (.30, .23, .505, .72)),
+             ("normal", (.54, .23, .745, .72)),
+             ("angry", (.78, .23, .985, .72))],
+    "mio": [("smile", (.295, .17, .51, .67)),
+            ("sad", (.535, .17, .75, .67)),
+            ("surprised", (.775, .17, .995, .67))],
+    "okabe": [("normal", (.285, .08, .515, .72)),
+              ("smile", (.535, .08, .765, .72)),
+              ("serious", (.785, .08, 1.0, .72))],
+    "takuya": [("smile", (.285, .20, .515, .78)),
+               ("serious", (.535, .20, .76, .78)),
+               ("sad", (.78, .20, 1.0, .78))],
+}
+
+TARGET_HEIGHT = 560  # 表示は高さ300px前後。Retina分を見て約2倍
+
+
+def keep_center_component(alpha):
+    """中央付近の人物とつながっていない成分（隣の差分の写り込み）を落とす。"""
+    mask = alpha > 40
+    h, w = mask.shape
+    # 中央列で最も上にある不透明ピクセル（頭部）を種にする
+    seed = None
+    for y in range(h):
+        if mask[y, w // 2]:
+            seed = (y, w // 2)
+            break
+    if seed is None:
+        return alpha
+    seen = np.zeros_like(mask)
+    queue = deque([seed])
+    seen[seed] = True
+    while queue:
+        y, x = queue.popleft()
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                queue.append((ny, nx))
+    # 成分の外は完全透過。境界の半透明は成分の近傍だけ残す
+    near = np.array(Image.fromarray((seen * 255).astype(np.uint8))
+                    .filter(ImageFilter.MaxFilter(5))) > 0
+    return np.where(near, alpha, 0).astype(np.uint8)
+
+
+def fade_bottom(alpha, fade_ratio=0.16):
+    """下端をグラデーションで透過し、風景の前に立っている見た目にする。"""
+    h = alpha.shape[0]
+    fade = max(1, int(h * fade_ratio))
+    ramp = np.ones(h, dtype=np.float32)
+    ramp[h - fade:] = np.linspace(1.0, 0.0, fade)
+    return (alpha.astype(np.float32) * ramp[:, None]).astype(np.uint8)
+
+
+def main():
+    session = new_session("u2net_human_seg")
+    for name, expressions in BOXES.items():
+        sheet = Image.open(os.path.join(
+            ROOT, "materials/character-sheets", f"{name}-sheet.png")).convert("RGB")
+        out_dir = os.path.join(ROOT, "img/character", name)
+        os.makedirs(out_dir, exist_ok=True)
+        width, height = sheet.size
+        for expression, (x0, y0, x1, y1) in expressions:
+            crop = sheet.crop((int(x0 * width), int(y0 * height),
+                               int(x1 * width), int(y1 * height)))
+            cut = remove(crop, session=session)  # RGBA
+            arr = np.array(cut)
+            alpha = keep_center_component(arr[:, :, 3])
+            alpha = fade_bottom(alpha)
+            arr[:, :, 3] = alpha
+            img = Image.fromarray(arr, "RGBA")
+            bbox = img.getbbox()
+            if bbox:
+                img = img.crop(bbox)
+            if img.height != TARGET_HEIGHT:
+                new_w = round(img.width * TARGET_HEIGHT / img.height)
+                img = img.resize((new_w, TARGET_HEIGHT), Image.LANCZOS)
+            out = os.path.join(out_dir, f"{expression}.png")
+            img.save(out, optimize=True)
+            print(out, img.size, os.path.getsize(out) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

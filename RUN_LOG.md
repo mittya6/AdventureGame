@@ -99,3 +99,13 @@
 - 採用画像を `docs/thumbnail.png`（1200×675、約380KB）に差し替え、READMEのalt文も新構図に更新。旧thumbnailは `docs/keyvisual-candidate-a-commemorative.png` に退避。
 - 目視確認：顔・服装はポートレートと一致、文字・透かしなし、手の崩れなし、記念撮影感なし。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 人物を風景の前に立たせ、表情切替を実装
+
+- 安田指示：キャラクター表示を『オホーツクに消ゆ』のように風景の前に立たせ、話す内容で顔の表情を変えたい（ADR-0012、ADR-0002の人物表示方法を置き換え）。
+- 表情素材：設定画（materials/character-sheets/）の表情差分バストアップを切り出し、rembg（u2net_human_seg）で背景透過＋下端アルファフェードして `img/character/<英名>/<表情名>.png` に保存。8人×3表情＝24枚（高さ560px、約250〜340KB/枚）。生成は `tools/make_expression_cutouts.py`（切り出し範囲は固定比率、隣の差分の写り込みは中央成分以外を落として除去）。目視確認：風景に重ねて四角い縁・写り込みなし、表情判別可能。
+- レイアウト：人物を情景左下に重ねて下端をそろえ、情景高さ240→300px（スマホ190→232px）、テキスト枠は全幅、場所ラベルは右上へ（座布団維持）、人物名は足元の半透明プレート。
+- データ：charactersに `expressions`＋`defaultExpression`、シーン／コマンドに任意の `expression`。指定なし・未知は既定→normal→先頭にフォールバック。第1・2章の既存セリフに表情を割り当て（岡部serious、和子angry=決意、源三angry等）。大西拓也もcharactersに追加（回想用、現時点では未登場）。
+- プリロードは全表情24枚＋背景7枚に拡張し、ADR-0005の順序保証を維持（verify-image-orderの遅延対象を okabe/serious.png に更新）。セーブ／ロードに現在の表情を追加。
+- 検証：新規 verify-expression 11項目PASS（重ね表示・下端一致・表情切替・話者なしで隠れる・セーブ復元・スマホ幅横スクロールなし）。回帰 verify-ui 27／verify-music 21／verify-chapter2 36／verify-image-order 11、すべてPASS／FAIL 0、JSエラーなし。スクリーンショット verify/25〜28 目視確認（フェリーの篠原、港の岡部serious、民宿の和子angry、スマホ幅）。
+- git pushは未実施（親が実施）。

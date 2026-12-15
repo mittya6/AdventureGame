@@ -131,6 +131,14 @@ async function main() {
     `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} left=${info.leftGap}`);
   await page.screenshot({ path: path.join(ROOT, "verify/25-expression-ferry.png") });
 
+  // 手紙を読む場面: 和子はその場にいないので人物を表示しない
+  await clickCmd("しらべる：和子からの手紙");
+  await waitText();
+  info = await portraitInfo();
+  check("手紙では和子を表示しない",
+    info.hidden === true && !info.state.speaker,
+    JSON.stringify(info.state.speaker));
+
   // 話者なしコマンドでは人物が隠れる
   await clickCmd("しらべる：海と島々");
   await waitText();

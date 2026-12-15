@@ -264,16 +264,15 @@
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
-          "expression": "normal",
           "giveItem": "letter",
           "label": "しらべる：和子からの手紙",
           "lines": [
+            "手紙には、こう書かれていた。",
             "「娘の澪が帰省中に姿を消しました。警察は家出だと言って取り合ってくれません。あの子は、そんな子じゃありません」",
             "差出人は三宅和子。潮見島で民宿を営む、澪の母親だ。",
             "（家出か、事件か。島に着けば分かる）"
           ],
-          "setFlag": "read_letter",
-          "speaker": "kazuko"
+          "setFlag": "read_letter"
         },
         {
           "label": "しらべる：海と島々",

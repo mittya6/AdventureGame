@@ -5,11 +5,15 @@ Python標準ライブラリでSMF format 1を構築し、FluidSynth＋FluidR3_GM
 レンダリングする。ループはラップアラウンド処理（小節ちょうどで切り、
 残響テールを冒頭に重ねる）でシームレスにする。音量はmean約-21dBにそろえる。
 
-曲目:
-  title   「澪標」       ト長調 72BPM 16小節（タイトル／オープニング）
-  explore 「島の昼下がり」ヘ長調 84BPM 16小節（島の探索・会話）
-  tension 「潮の底」     ニ短調 116BPM 24小節（緊迫・対峙）
-  ending  「夕凪」       変ホ長調 66BPM 16小節（結末・余韻）
+曲目（2026-12-15 上野利幸氏の作風に寄せて全面差し替え。旧曲は
+music-candidates/2026-12-13-original/ に退避）:
+  title   「澪標」       ニ短調 68BPM 16小節（タイトル／フェリー）
+  explore 「島の昼下がり」ヘ長調 76BPM 16小節（島の探索・会話）
+  tension 「潮の底」     ニ短調 92BPM 16小節（緊迫・対峙）
+  ending  「夕凪」       ハ長調 60BPM 16小節（結末・夕景）
+作風: PC-8801時代のFM音源を思わせるエレピ／シンセストリングス／
+温かいパッド、哀愁のある長い旋律と休符、控えめなフレットレスベース。
+既存曲の旋律は使わず全て自作。
 
 使い方: python3 tools/generate_music.py
 出力: audio/<name>.mid と audio/<name>.ogg
@@ -23,7 +27,8 @@ import wave
 PPQ = 480
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUDIO = os.path.join(ROOT, "audio")
-SF2 = "/usr/share/sounds/sf2/FluidR3_GM.sf2"
+SF2 = os.environ.get("SF2", "/usr/share/sounds/sf2/FluidR3_GM.sf2")
+FLUIDSYNTH = os.environ.get("FLUIDSYNTH", "fluidsynth")
 
 # GMプログラム（0始まり）
 PIANO, EP = 0, 4
@@ -31,6 +36,11 @@ ACOUSTIC_BASS, FINGER_BASS = 32, 33
 CELLO, PIZZ, HARP, TIMPANI = 42, 45, 46, 47
 STRINGS, CHOIR = 48, 52
 HORN, TROMBONE = 60, 57
+# FM音源らしい音色（上野利幸氏風アレンジ用）
+FRETLESS, SYNTH_BASS = 35, 38
+SYNTH_STRINGS, SYNTH_STRINGS2 = 50, 51
+PAD_WARM, PAD_CHOIR = 89, 91
+BELL, SQUARE_LEAD = 14, 80
 CLARINET, OBOE, FLUTE = 71, 68, 73
 KICK, SIDESTICK, HAT = 36, 37, 42
 
@@ -39,6 +49,7 @@ def chord(root, kind):
     iv = {"maj": [0, 4, 7], "min": [0, 3, 7], "7": [0, 4, 7, 10],
           "m7": [0, 3, 7, 10], "maj7": [0, 4, 7, 11],
           "m9": [0, 3, 7, 10, 14], "9": [0, 4, 7, 10, 14],
+          "sus4": [0, 5, 7], "7sus": [0, 5, 7, 10],
           "maj9": [0, 4, 7, 11, 14]}[kind]
     return (root, [root + 12 + i for i in iv])
 
@@ -52,6 +63,7 @@ for _name, _root, _kind in [
     ("Dm", 50, "min"), ("Bb", 58, "maj"), ("A7", 57, "7"),
     ("Gm", 55, "min"),
     ("Ebmaj9", 51, "maj9"), ("Cm9", 48, "m9"), ("Abmaj7", 56, "maj7"),
+    ("G9", 55, "9"), ("A7sus", 57, "7sus"), ("E7", 52, "7"),
     ("Bb9", 58, "9"), ("Fm9", 53, "m9"), ("Gm7", 55, "m7"),
 ]:
     CH[_name] = chord(_root, _kind)
@@ -230,123 +242,134 @@ class Song:
 
 # ---------------------------------------------------------------- 曲定義
 
+
 def song_title():
-    """「澪標」ト長調72BPM。海と島影、旅の始まり。"""
-    prog = (["Gmaj9", "Em9", "Cmaj9", "D9"] +
-            ["Gmaj9", "Em9", "Am9", "D9"] +
-            ["Cmaj9", "Bm7", "Am9", "D9"] +
-            ["Gmaj9", "Em9", "Am9", "D9"])
-    s = Song(72, 16)
-    flute = s.add(0, "flute", FLUTE)
-    piano = s.add(1, "piano", PIANO)
-    strings = s.add(2, "strings", STRINGS)
-    cello = s.add(3, "cello", CELLO)
-    harp = s.add(4, "harp", HARP)
-    s.melody(flute, [
-        [(74, 2), (71, 1), (69, 1)], [(71, 3), (69, 1)],
-        [(72, 2), (71, 1), (69, 1)], [(74, 4)],
-        [(76, 2), (74, 1), (71, 1)], [(72, 3), (71, 1)],
-        [(69, 2), (71, 1), (72, 1)], [(74, 4)],
-        [(76, 2), (79, 1), (76, 1)], [(74, 3), (71, 1)],
-        [(72, 2), (69, 1), (71, 1)], [(74, 2), (71, 2)],
-        [(71, 2), (69, 1), (67, 1)], [(69, 3), (71, 1)],
-        [(72, 2), (74, 1), (71, 1)], [(69, 4)],
+    """「澪標」ニ短調68BPM。フェリーの甲板、哀愁の長い旋律。
+
+    エレピの旋律（休符多め）＋シンセストリングスのロングトーン＋
+    温かいパッド＋控えめなフレットレス。ドラムなし。
+    """
+    prog = (["Dm9", "Bbmaj7", "Fmaj9", "C9"] +
+            ["Dm9", "Bbmaj7", "Gm9", "A7sus"] +
+            ["Bbmaj7", "Am7", "Gm9", "Dm9"] +
+            ["Bbmaj7", "Gm9", "A7", "Dm9"])
+    s = Song(68, 16)
+    ep = s.add(0, "epiano-melody", EP)
+    pad = s.add(1, "warm-pad", PAD_WARM)
+    strings = s.add(2, "synth-strings", SYNTH_STRINGS)
+    bass = s.add(3, "fretless", FRETLESS)
+    bell = s.add(4, "bell", BELL)
+    s.melody(ep, [
+        [(74, 3), (None, 1)], [(70, 2), (69, 2)],
+        [(72, 3), (None, 1)], [(74, 2), (72, 1), (70, 1)],
+        [(69, 3), (None, 1)], [(70, 2), (74, 2)],
+        [(72, 2), (70, 1), (69, 1)], [(69, 4)],
+        [(74, 2), (77, 2)], [(76, 3), (None, 1)],
+        [(74, 2), (72, 1), (70, 1)], [(69, 2), (65, 2)],
+        [(70, 3), (None, 1)], [(72, 2), (74, 1), (72, 1)],
+        [(73, 2), (None, 2)], [(74, 4)],
     ], vel=88)
-    s.piano_arp(piano, prog, vel=56)
-    s.pad(strings, prog, vel=40)
-    s.bass_line(cello, prog, vel=66, style="slow")
-    s.harp_sparkle(harp, prog, vel=38)
+    s.pad(pad, prog, vel=34)
+    s.pad(strings, prog, vel=30)
+    s.bass_line(bass, prog, vel=62, style="slow")
+    s.harp_sparkle(bell, prog, vel=26)
     return s
 
 
 def song_explore():
-    """「島の昼下がり」ヘ長調84BPM。港・民宿の日常。"""
-    prog = (["Fmaj9", "Dm9", "Bbmaj7", "C9"] * 2 +
-            ["Gm9", "Am7", "Bbmaj7", "C9"] +
+    """「島の昼下がり」ヘ長調76BPM。港と民宿、静かな探索。
+
+    エレピの疎らなアルペジオと短い旋律の応答、シンセストリングス、
+    フレットレスの控えめな歩み、ごく小さなサイドスティック。
+    """
+    prog = (["Fmaj9", "Dm9", "Bbmaj7", "C9"] +
+            ["Fmaj9", "Dm9", "Gm9", "C9"] +
+            ["Bbmaj7", "Am7", "Gm9", "C9"] +
             ["Fmaj9", "Dm9", "Gm9", "C9"])
-    s = Song(84, 16)
-    clarinet = s.add(0, "clarinet", CLARINET)
-    piano = s.add(1, "piano", PIANO)
-    pizz = s.add(2, "pizz", PIZZ)
-    bass = s.add(3, "bass", ACOUSTIC_BASS)
+    s = Song(76, 16)
+    ep = s.add(0, "epiano-melody", EP)
+    arp = s.add(1, "epiano-arp", EP)
+    strings = s.add(2, "synth-strings", SYNTH_STRINGS2)
+    bass = s.add(3, "fretless", FRETLESS)
     drums = s.add(9, "drums")
-    s.melody(clarinet, [
-        [(69, 1), (72, 1), (74, 2)], [(72, 1), (69, 1), (65, 2)],
-        [(70, 2), (69, 1), (67, 1)], [(72, 4)],
-        [(69, 1), (72, 1), (77, 2)], [(76, 1), (74, 1), (72, 2)],
-        [(74, 2), (72, 1), (70, 1)], [(69, 4)],
-        [(70, 2), (74, 2)], [(72, 2), (76, 2)],
-        [(74, 1), (72, 1), (70, 1), (69, 1)], [(72, 4)],
-        [(77, 2), (74, 1), (72, 1)], [(74, 3), (72, 1)],
-        [(70, 2), (69, 1), (67, 1)], [(69, 2), (72, 2)],
-    ], vel=84)
-    s.piano_comp(piano, prog, vel=50)
-    s.pizz(pizz, prog, vel=48)
-    s.bass_line(bass, prog, vel=70, style="walk")
-    s.soft_drums(drums, 16, vel=42)
+    s.melody(ep, [
+        [(None, 1), (69, 2), (None, 1)], [(72, 2), (70, 1), (69, 1)],
+        [(74, 3), (None, 1)], [(72, 2), (None, 2)],
+        [(None, 1), (72, 2), (None, 1)], [(74, 2), (72, 1), (70, 1)],
+        [(69, 3), (None, 1)], [(67, 2), (None, 2)],
+        [(70, 2), (74, 2)], [(72, 3), (None, 1)],
+        [(74, 2), (72, 1), (70, 1)], [(72, 4)],
+        [(77, 2), (74, 1), (72, 1)], [(74, 3), (None, 1)],
+        [(70, 2), (69, 1), (67, 1)], [(69, 2), (None, 2)],
+    ], vel=82)
+    s.piano_arp(arp, prog, vel=34)
+    s.pad(strings, prog, vel=28)
+    s.bass_line(bass, prog, vel=60, style="walk")
+    s.soft_drums(drums, 16, vel=26)
     return s
 
 
 def song_tension():
-    """「潮の底」ニ短調116BPM。事件の核心、不穏と推進力。"""
-    prog8 = ["Dm", "Dm", "Bb", "A7", "Dm", "Dm", "Gm", "A7"]
-    prog = prog8 * 3
-    s = Song(116, 24)
-    oboe = s.add(0, "oboe", OBOE)
-    strings = s.add(1, "strings", STRINGS)
-    piano = s.add(2, "piano", PIANO)
-    choir = s.add(3, "choir", CHOIR)
-    horn = s.add(4, "horn", HORN)
-    timp = s.add(5, "timpani", TIMPANI)
-    phrase = [
-        [(74, 2), (None, 2)], [(73, 2), (None, 2)],
-        [(70, 3), (69, 1)], [(73, 4)],
-        [(74, 1), (76, 1), (77, 2)], [(76, 2), (74, 2)],
-        [(75, 2), (74, 1), (73, 1)], [(69, 4)],
-    ]
-    s.melody(oboe, phrase, first_bar=0, vel=86)
-    s.melody(oboe, phrase, first_bar=8, vel=92)
-    s.melody(oboe, [[(p + 12 if p else None, b) for p, b in bar]
-                    for bar in phrase], first_bar=16, vel=90)
-    s.ostinato(strings, prog, vel=60)
-    s.bass_line(piano, prog, vel=74, style="pulse")
-    s.pad(choir, prog[8:], vel=36, first_bar=8)
-    # 後半にホルンの低音ヒットを足して圧を上げる
-    for i, name in enumerate(prog[16:], start=16):
-        root = CH[name][0] - 12
-        for beat in (0.0, 1.5, 2.5):
-            horn.note(root, s.t(i, beat), int(0.4 * PPQ), 78)
-            horn.note(root + 7, s.t(i, beat), int(0.4 * PPQ), 70)
-    s.timpani(timp, prog, vel=82)
+    """「潮の底」ニ短調92BPM。証拠を見つけた静かな緊張。
+
+    シンセベースの低い刻み、エレピの不協和な単音と長い沈黙、
+    シンセストリングスのロングトーン。派手にせず不穏さを保つ。
+    """
+    prog = (["Dm", "Dm", "Bb", "A7"] +
+            ["Dm", "Dm", "Gm", "A7"] +
+            ["Bb", "Bb", "Dm", "Dm"] +
+            ["Gm", "Gm", "A7", "A7"])
+    s = Song(92, 16)
+    ep = s.add(0, "epiano", EP)
+    strings = s.add(1, "synth-strings", SYNTH_STRINGS)
+    bass = s.add(2, "synth-bass", SYNTH_BASS)
+    pad = s.add(3, "choir-pad", PAD_CHOIR)
+    s.melody(ep, [
+        [(74, 2), (None, 2)], [(None, 2), (73, 2)],
+        [(70, 3), (None, 1)], [(73, 2), (None, 2)],
+        [(74, 1), (None, 1), (77, 2)], [(76, 2), (74, 2)],
+        [(75, 2), (None, 2)], [(73, 2), (None, 2)],
+        [(70, 2), (None, 2)], [(74, 2), (None, 2)],
+        [(69, 3), (None, 1)], [(None, 2), (73, 2)],
+        [(75, 2), (74, 1), (None, 1)], [(74, 2), (None, 2)],
+        [(73, 4)], [(69, 2), (None, 2)],
+    ], vel=84)
+    s.pad(strings, prog, vel=34)
+    s.pad(pad, prog[8:], vel=24, first_bar=8)
+    s.bass_line(bass, prog, vel=58, style="pulse")
     return s
 
 
 def song_ending():
-    """「夕凪」変ホ長調66BPM。解決後の夕景、静かで温かい。"""
-    prog = (["Ebmaj9", "Cm9", "Abmaj7", "Bb9"] +
-            ["Ebmaj9", "Cm9", "Fm9", "Bb9"] +
-            ["Abmaj7", "Gm7", "Fm9", "Bb9"] +
-            ["Ebmaj9", "Cm9", "Fm9", "Bb9"])
-    s = Song(66, 16)
-    horn = s.add(0, "horn", HORN)
-    piano = s.add(1, "piano", PIANO)
-    strings = s.add(2, "strings", STRINGS)
-    cello = s.add(3, "cello", CELLO)
-    harp = s.add(4, "harp", HARP)
-    s.melody(horn, [
-        [(75, 2), (74, 1), (72, 1)], [(74, 3), (72, 1)],
-        [(72, 2), (70, 1), (67, 1)], [(70, 4)],
-        [(75, 2), (79, 1), (75, 1)], [(74, 3), (72, 1)],
-        [(72, 2), (74, 1), (75, 1)], [(74, 4)],
-        [(77, 2), (75, 1), (74, 1)], [(75, 3), (74, 1)],
-        [(72, 2), (70, 1), (72, 1)], [(74, 2), (70, 2)],
-        [(72, 2), (70, 1), (67, 1)], [(70, 3), (72, 1)],
-        [(74, 2), (72, 1), (70, 1)], [(75, 4)],
-    ], vel=82)
-    s.piano_arp(piano, prog, vel=52)
-    s.pad(strings, prog, vel=42)
-    s.bass_line(cello, prog, vel=64, style="slow")
-    s.harp_sparkle(harp, prog, vel=36)
+    """「夕凪」ハ長調60BPM。章の終わり、夕景の余韻。
+
+    エレピの温かい旋律、シンセストリングスとパッドの重なり、
+    フレットレスのゆっくりした動き、ベルの小さなきらめき。
+    """
+    prog = (["Cmaj9", "Am9", "Fmaj9", "G9"] +
+            ["Cmaj9", "Am9", "Dm9", "G9"] +
+            ["Fmaj9", "Em9", "Dm9", "G9"] +
+            ["Cmaj9", "Am9", "Dm9", "G9"])
+    s = Song(60, 16)
+    ep = s.add(0, "epiano-melody", EP)
+    pad = s.add(1, "warm-pad", PAD_WARM)
+    strings = s.add(2, "synth-strings", SYNTH_STRINGS)
+    bass = s.add(3, "fretless", FRETLESS)
+    bell = s.add(4, "bell", BELL)
+    s.melody(ep, [
+        [(76, 3), (None, 1)], [(72, 2), (74, 2)],
+        [(72, 3), (None, 1)], [(74, 2), (71, 2)],
+        [(72, 2), (76, 2)], [(74, 3), (None, 1)],
+        [(72, 2), (74, 1), (72, 1)], [(71, 4)],
+        [(77, 2), (76, 2)], [(74, 3), (None, 1)],
+        [(72, 2), (74, 1), (76, 1)], [(74, 2), (71, 2)],
+        [(72, 3), (None, 1)], [(69, 2), (72, 2)],
+        [(74, 2), (None, 2)], [(76, 4)],
+    ], vel=84)
+    s.pad(pad, prog, vel=32)
+    s.pad(strings, prog, vel=30)
+    s.bass_line(bass, prog, vel=58, style="slow")
+    s.harp_sparkle(bell, prog, vel=24)
     return s
 
 
@@ -367,7 +390,7 @@ def render(name, song):
     loop_wav = os.path.join(AUDIO, f"{name}.loop.wav")
     ogg = os.path.join(AUDIO, f"{name}.ogg")
     song.write(mid)
-    subprocess.run(["fluidsynth", "-ni", SF2, mid, "-F", wav, "-r", "44100"],
+    subprocess.run([FLUIDSYNTH, "-ni", SF2, mid, "-F", wav, "-r", "44100"],
                    check=True, capture_output=True)
     # ラップアラウンド: 小節ちょうどで切り、残響テールを冒頭に重ねる
     with wave.open(wav) as w:

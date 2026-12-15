@@ -41,7 +41,7 @@ async function main() {
   Object.values(data.characters).forEach((def) => {
     Object.values(def.expressions || {}).forEach((src) => {
       exprFiles += 1;
-      if (!fs.existsSync(path.join(ROOT, src))) exprMissing.push(src);
+      if (!fs.existsSync(path.join(ROOT, src.split("?")[0]))) exprMissing.push(src);
     });
   });
   check("全表情画像ファイルが存在する",
@@ -216,7 +216,7 @@ async function main() {
   // 開始シーン: 篠原 normal が風景の前に立つ
   let info = await portraitInfo();
   check("開始時: 篠原normalが表示",
-    !info.hidden && info.src === "img/character/shinohara/normal.png" &&
+    !info.hidden && info.src.startsWith("img/character/shinohara/normal.png") &&
     info.state.speaker === "shinohara" && info.state.expression === "normal",
     JSON.stringify(info.src));
   check("人物が情景の真ん中に顔ズームで写る",
@@ -268,7 +268,7 @@ async function main() {
   await waitText();
   info = await portraitInfo();
   check("岡部seriousに切り替わる",
-    !info.hidden && info.src === "img/character/okabe/serious.png" &&
+    !info.hidden && info.src.startsWith("img/character/okabe/serious.png") &&
     info.state.expression === "serious", JSON.stringify(info.src));
   const hatMargins = await okabeHatMargins();
   check("岡部の帽子左端が風景左端から35px以上内側",
@@ -284,12 +284,12 @@ async function main() {
   await waitText();
   info = await portraitInfo();
   check("民宿入場: 和子normal",
-    info.src === "img/character/kazuko/normal.png", JSON.stringify(info.src));
+    info.src.startsWith("img/character/kazuko/normal.png"), JSON.stringify(info.src));
   await clickCmd("はなす：和子");
   await waitText();
   info = await portraitInfo();
   check("和子angry（決意）に切り替わる",
-    info.src === "img/character/kazuko/angry.png" &&
+    info.src.startsWith("img/character/kazuko/angry.png") &&
     info.state.expression === "angry", JSON.stringify(info.src));
   await page.screenshot({ path: path.join(ROOT, "verify/27-expression-kazuko.png") });
 
@@ -302,7 +302,7 @@ async function main() {
   await waitText();
   info = await portraitInfo();
   check("ロードで表情も復元される",
-    info.src === "img/character/kazuko/angry.png", JSON.stringify(info.src));
+    info.src.startsWith("img/character/kazuko/angry.png"), JSON.stringify(info.src));
 
   // スマホ幅: 横スクロールなし・人物が情景内
   await page.setViewportSize({ width: 390, height: 844 });

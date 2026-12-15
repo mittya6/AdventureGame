@@ -43,7 +43,7 @@ async function main() {
       });
       res.end(data);
     });
-    if (url.endsWith("img/character/okabe/serious.png")) {
+    if (url.includes("img/character/okabe/serious.png")) {
       if (okabeMode === "404") { res.writeHead(404); res.end(); return; }
       setTimeout(send, 4000);
       return;

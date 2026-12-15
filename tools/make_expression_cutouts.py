@@ -12,8 +12,11 @@
 - 背景除去は rembg（u2net_human_seg）。アルファはレベル補正で締めて
   輪郭をはっきりさせる。下端フェードはしない（端が透明に溶けると
   幽霊っぽく見えるため、2026-12-15 安田指摘、ADR-0016）。
+- ただし藤堂・拓也は平塗り版（ADR-0025）で濃色の服が背景に近く、
+  rembgが胴体まで消してしまうため、無地背景との色差＋外周からの
+  連結成分で背景を判定する方式を使う。
 実行: python3 tools/make_expression_cutouts.py [name ...]
-（rembg[cpu] と Pillow が必要。初回はモデルをダウンロードする。
+（rembg[cpu]、Pillow、scipy が必要。初回はモデルをダウンロードする。
 名前を指定すると、その人物だけ再生成する）
 """
 import os
@@ -39,6 +42,9 @@ EXPRESSIONS = {
 }
 
 TARGET_HEIGHT = 720  # 表示は高さ300px前後。Retina分を見て約2.4倍
+
+# rembgが濃色の服を消してしまう人物は色差方式で切り抜く（ADR-0025）
+CHROMA_NAMES = {"todo", "takuya"}
 
 
 def keep_center_component(alpha):
@@ -73,6 +79,40 @@ def harden_alpha(alpha, low=48, high=176):
     return np.clip(scaled, 0, 255).astype(np.uint8)
 
 
+def chroma_alpha(crop):
+    """無地背景との色差でアルファを作る（藤堂・拓也用、ADR-0025）。
+
+    背景色はクロップ外周の中央値。背景候補（色差30未満）のうち
+    外周につながる成分だけを背景とし、服の内側の近似色は残す。
+    輪郭の色かぶりを落とすため1px侵食してからぼかし、レベルを締める。
+    """
+    from scipy import ndimage
+
+    arr = np.array(crop).astype(np.float32)
+    border = np.concatenate([
+        arr[:15].reshape(-1, 3), arr[-15:].reshape(-1, 3),
+        arr[:, :15].reshape(-1, 3), arr[:, -15:].reshape(-1, 3)])
+    bg = np.median(border, axis=0)
+    dist = np.sqrt(((arr - bg) ** 2).sum(axis=2))
+    lab, _ = ndimage.label(dist < 30)
+    border_labels = set(np.unique(np.concatenate(
+        [lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bgmask = np.isin(lab, list(border_labels))
+    alpha = np.where(
+        bgmask, np.clip((dist - 10) / 22 * 255, 0, 255), 255).astype(np.uint8)
+    alpha = np.array(Image.fromarray(alpha).filter(ImageFilter.MinFilter(3)))
+    alpha = np.array(Image.fromarray(alpha).filter(
+        ImageFilter.GaussianBlur(0.7)))
+    alpha = harden_alpha(alpha, low=40, high=200)
+    # 最大成分だけ残す（隣の人物の写り込み除去）
+    lab2, n2 = ndimage.label(alpha > 40)
+    if n2 > 1:
+        sizes = ndimage.sum(alpha > 40, lab2, range(1, n2 + 1))
+        alpha = np.where(lab2 == int(np.argmax(sizes)) + 1,
+                         alpha, 0).astype(np.uint8)
+    return alpha
+
+
 def main():
     targets = sys.argv[1:]
     unknown = [name for name in targets if name not in EXPRESSIONS]
@@ -91,11 +131,13 @@ def main():
         for i, expression in enumerate(expressions):
             crop = sheet.crop((width * i // 3, 0,
                                width * (i + 1) // 3, height))
-            cut = remove(crop, session=session)
-            arr = np.array(cut)
-            alpha = keep_center_component(arr[:, :, 3])
-            alpha = harden_alpha(alpha)
-            arr[:, :, 3] = alpha
+            if name in CHROMA_NAMES:
+                arr = np.dstack([np.array(crop), chroma_alpha(crop)])
+            else:
+                cut = remove(crop, session=session)
+                arr = np.array(cut)
+                alpha = keep_center_component(arr[:, :, 3])
+                arr[:, :, 3] = harden_alpha(alpha)
             img = Image.fromarray(arr, "RGBA")
             bbox = img.getbbox()
             if bbox:

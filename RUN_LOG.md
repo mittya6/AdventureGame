@@ -282,3 +282,13 @@
 - 一部背景は参照画風の明度に寄せたため旧版よりやや明るい。暗さ調整の要否は安田の実画面確認後。
 - git pushは未実施（親が実施）。
 - 検証：全verify PASS／FAIL 0：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。
+
+## 2026-12-16 キャラクターを平塗りへ作り直し
+
+- 安田承認：キャラクター画像を提示画像の人物の画風（平面的な塗り、抑えた青灰色、淡い肌、静かな表情）に変更する（ADR-0025、ADR-0023のキャラクター画風を置き換え。背景はADR-0024の手描き水彩のまま未変更）。
+- 全キャラクター8人×表情3種の腰上シートを作り直し（生成原画・コンタクトシートは `materials/flat-character-staging/`、シートは `materials/waist-sheets/`）。設定・服装・髪型・年齢感、表情の並びは維持。旧キャラ素材は `materials/pre-flat-character-2026-12-16/` に退避。旧ポートレート `img/character/<name>.png` も新画風の既定表情で更新。
+- 切り抜きは `tools/make_expression_cutouts.py`。藤堂・拓也は濃色の服を rembg が胴体まで消してしまったため、無地背景との色差＋外周連結成分で判定する方式（`CHROMA_NAMES`、輪郭1px侵食）を同スクリプトに追加した。切り抜き24点の半透明ピクセル率は1.94〜2.78%で、輪郭の縁残り・欠けなしをコンタクトシートで目視確認。
+- キャラクター表示は現行仕様維持（中央、顔中央やや上、ズーム176%、コード変更なし）。キャラクター画像URLを `?v=20261216c` に更新。
+- 検証：全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。スクリーンショット verify/25（篠原・フェリー）・26（岡部・港）・44（澪・祭りの通り）で中央表示・顔位置・画風統一を目視確認。
+- パッケージ画像とキャラクター設定画は今回も対象外。
+- git pushは未実施（親が実施）。

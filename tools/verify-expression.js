@@ -2,6 +2,7 @@
 /* 人物の風景前表示と表情切替（ADR-0012）の検証:
  * - 人物が情景（scene-view）の中に重なって立ち、下端が情景の下端にそろう
  * - speaker＋expression で表情画像が切り替わる（和子 normal→angry、岡部 serious）
+ * - 岡部の帽子左端が風景左端から十分内側にある（切り抜き欠けの再発防止）
  * - 話者なしコマンドでは人物が隠れる
  * - シナリオの全表情画像ファイルが存在する
  * - スマホ幅で横スクロールが出ない
@@ -116,8 +117,50 @@ async function main() {
       bottomGap: Math.round(sr.bottom - br.bottom),
       heightRatio: br.height / sr.height,
       leftGap: Math.round(br.left - sr.left),
+      sceneWidth: sr.width,
+      sceneHeight: sr.height,
+      boxWidth: br.width,
+      boxHeight: br.height,
       state: window.__gameState(),
     };
+  });
+  // 画像上部45%（帽子・頭部）の不透明ピクセル左端を、現在の表示倍率で
+  // 風景左端からの距離に換算する。素材自体で帽子が欠けていても、
+  // 透明余白だけではこの値が大きくならない場合があるため目視も併用する。
+  const okabeHatMargins = () => page.evaluate(async () => {
+    const box = document.getElementById("portrait-box");
+    const scene = document.getElementById("scene-view");
+    const br = box.getBoundingClientRect();
+    const sr = scene.getBoundingClientRect();
+    const margins = {};
+    for (const expression of ["normal", "smile", "serious"]) {
+      const img = new Image();
+      img.src = `img/character/okabe/${expression}.png`;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const topHeight = Math.floor(canvas.height * 0.45);
+      const pixels = ctx.getImageData(0, 0, canvas.width, topHeight).data;
+      let minX = canvas.width;
+      for (let y = 0; y < topHeight; y += 1) {
+        for (let x = 0; x < canvas.width; x += 1) {
+          if (pixels[(y * canvas.width + x) * 4 + 3] > 16 && x < minX) {
+            minX = x;
+          }
+        }
+      }
+      const scale = br.height / img.naturalHeight;
+      margins[expression] = {
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+        alphaTopLeft: minX,
+        displayedHatLeft: (br.left - sr.left) + minX * scale,
+      };
+    }
+    return margins;
   });
 
   await page.goto(url);
@@ -160,6 +203,13 @@ async function main() {
   check("岡部seriousに切り替わる",
     !info.hidden && info.src === "img/character/okabe/serious.png" &&
     info.state.expression === "serious", JSON.stringify(info.src));
+  const hatMargins = await okabeHatMargins();
+  check("岡部の帽子左端が風景左端から35px以上内側",
+    Object.values(hatMargins).every((m) => m.displayedHatLeft >= 35),
+    `scene=${info.sceneWidth}x${info.sceneHeight} ` +
+    `box=${info.boxWidth.toFixed(1)}x${info.boxHeight.toFixed(1)} ` +
+    Object.entries(hatMargins).map(([expression, m]) =>
+      `${expression}=${m.displayedHatLeft.toFixed(1)}px`).join(" "));
   await page.screenshot({ path: path.join(ROOT, "verify/26-expression-okabe.png") });
 
   // 民宿→和子 normal、会話で angry

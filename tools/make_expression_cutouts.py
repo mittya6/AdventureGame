@@ -7,10 +7,12 @@
 - 背景除去は rembg（u2net_human_seg）。隣の表情差分が端に写り込む場合は、
   中央の人物とつながっていない成分を落として除去する。
 - 下端は風景に溶けるようアルファをグラデーションで落とす。
-実行: python3 tools/make_expression_cutouts.py
-（rembg[cpu] と Pillow が必要。初回はモデルをダウンロードする）
+実行: python3 tools/make_expression_cutouts.py [name ...]
+（rembg[cpu] と Pillow が必要。初回はモデルをダウンロードする。
+名前を指定すると、その人物だけ再生成する）
 """
 import os
+import sys
 from collections import deque
 
 import numpy as np
@@ -39,10 +41,12 @@ BOXES = {
     "mio": [("smile", (.295, .17, .51, .67)),
             ("sad", (.535, .17, .75, .67)),
             ("surprised", (.775, .17, .995, .67))],
-    # 岡部は帽子が広いので切り出しを広めに取る（隣の写り込みは成分除去で落とす）
-    "okabe": [("normal", (.27, .06, .53, .72)),
-              ("smile", (.52, .06, .78, .72)),
-              ("serious", (.77, .06, 1.0, .72))],
+    # 岡部は帽子・肩が広い。帽子全体が入るよう切り出しを広めに取る
+    # （隣の写り込みは成分除去で落とす。2026-12-15、余白追加だけでは
+    # 切り抜き自体で欠けた帽子の左側が戻らなかったため再生成した）
+    "okabe": [("normal", (.25, .06, .535, .72)),
+              ("smile", (.50, .06, .79, .72)),
+              ("serious", (.755, .06, 1.0, .72))],
     "takuya": [("smile", (.285, .20, .515, .78)),
                ("serious", (.535, .20, .76, .78)),
                ("sad", (.78, .20, 1.0, .78))],
@@ -89,8 +93,14 @@ def fade_bottom(alpha, fade_ratio=0.16):
 
 
 def main():
+    targets = sys.argv[1:]
+    unknown = [name for name in targets if name not in BOXES]
+    if unknown:
+        raise SystemExit(f"unknown character(s): {', '.join(unknown)}")
     session = new_session("u2net_human_seg")
     for name, expressions in BOXES.items():
+        if targets and name not in targets:
+            continue
         sheet = Image.open(os.path.join(
             ROOT, "materials/character-sheets", f"{name}-sheet.png")).convert("RGB")
         out_dir = os.path.join(ROOT, "img/character", name)

@@ -165,3 +165,12 @@
 - 他の7人（24枚全表情のコンタクトシート）も確認：顔・頭部が切れているものはなし（肩・胴の端が画像端に触れるものはあるが、風景前表示として自然な範囲）。
 - 検証：verify-expression 12項目PASS、スクリーンショット verify/26 で帽子全体が画面内に収まることを目視確認。回帰 verify-ui 27／verify-chapter2 36／verify-image-order 11、すべてPASS／FAIL 0、JSエラーなし。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 岡部茂の見切れを再修正（設定画から切り直し）
+
+- 安田再指摘：透明余白を足した版をNetlify本番で見ても、岡部の帽子左側がまだ見切れている。
+- 実測と原因：風景760×300px、人物表示高さ286.1px、人物ボックス左端は風景左端から11px。旧seriousは帽子の不透明左端が風景左端から32.5px内側にあったが、切り抜き素材自体で帽子・顔の左側が欠けて平らになっていたため、余白追加だけでは直らなかった。
+- 修正：`tools/make_expression_cutouts.py` の岡部の切り出し範囲をさらに広げ、人物名を指定してその人物だけ再生成できるようにした。設定画 `materials/character-sheets/okabe-sheet.png` から岡部のnormal／smile／seriousだけをrembgで切り直し、帽子と顔全体を復元した。他の人物の画像は変更していない（ハッシュ比較で岡部3枚だけの変更を確認）。
+- 実測：再生成後の帽子左端（画像上部45%の不透明ピクセル左端を表示倍率で換算）は、風景左端からnormal 76.4px、smile 65.2px、serious 42.7px。seriousの表示ボックスは273.3×286.1px。スクリーンショット `verify/26-expression-okabe.png` で帽子全体と左余白を目視確認した。
+- 検証：verify-expressionに岡部3表情の帽子左端が35px以上内側である確認を追加し13項目PASS。回帰 verify-ui 27／verify-music 22／verify-chapter2 36／verify-image-order 11／verify-text-paging 32／verify-staged-background 56、すべてPASS／FAIL 0、JS/HTTPエラーなし。
+- git pushは未実施（親が実施）。

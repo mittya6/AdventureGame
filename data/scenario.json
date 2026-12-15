@@ -3,72 +3,72 @@
     "aoi": {
       "defaultExpression": "normal",
       "expressions": {
-        "normal": "img/character/aoi/normal.png",
-        "smile": "img/character/aoi/smile.png",
-        "surprised": "img/character/aoi/surprised.png"
+        "normal": "img/character/aoi/normal.png?v=20261216",
+        "smile": "img/character/aoi/smile.png?v=20261216",
+        "surprised": "img/character/aoi/surprised.png?v=20261216"
       },
       "name": "白石葵"
     },
     "kazuko": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/kazuko/angry.png",
-        "normal": "img/character/kazuko/normal.png",
-        "smile": "img/character/kazuko/smile.png"
+        "angry": "img/character/kazuko/angry.png?v=20261216",
+        "normal": "img/character/kazuko/normal.png?v=20261216",
+        "smile": "img/character/kazuko/smile.png?v=20261216"
       },
       "name": "三宅和子"
     },
     "kubota": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/kubota/angry.png",
-        "normal": "img/character/kubota/normal.png",
-        "smile": "img/character/kubota/smile.png"
+        "angry": "img/character/kubota/angry.png?v=20261216",
+        "normal": "img/character/kubota/normal.png?v=20261216",
+        "smile": "img/character/kubota/smile.png?v=20261216"
       },
       "name": "久保田源三"
     },
     "mio": {
       "defaultExpression": "smile",
       "expressions": {
-        "sad": "img/character/mio/sad.png",
-        "smile": "img/character/mio/smile.png",
-        "surprised": "img/character/mio/surprised.png"
+        "sad": "img/character/mio/sad.png?v=20261216",
+        "smile": "img/character/mio/smile.png?v=20261216",
+        "surprised": "img/character/mio/surprised.png?v=20261216"
       },
       "name": "三宅澪"
     },
     "okabe": {
       "defaultExpression": "normal",
       "expressions": {
-        "normal": "img/character/okabe/normal.png",
-        "serious": "img/character/okabe/serious.png",
-        "smile": "img/character/okabe/smile.png"
+        "normal": "img/character/okabe/normal.png?v=20261216",
+        "serious": "img/character/okabe/serious.png?v=20261216",
+        "smile": "img/character/okabe/smile.png?v=20261216"
       },
       "name": "岡部茂"
     },
     "shinohara": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/shinohara/angry.png",
-        "normal": "img/character/shinohara/normal.png",
-        "smile": "img/character/shinohara/smile.png"
+        "angry": "img/character/shinohara/angry.png?v=20261216",
+        "normal": "img/character/shinohara/normal.png?v=20261216",
+        "smile": "img/character/shinohara/smile.png?v=20261216"
       },
       "name": "篠原圭"
     },
     "takuya": {
       "defaultExpression": "smile",
       "expressions": {
-        "sad": "img/character/takuya/sad.png",
-        "serious": "img/character/takuya/serious.png",
-        "smile": "img/character/takuya/smile.png"
+        "sad": "img/character/takuya/sad.png?v=20261216",
+        "serious": "img/character/takuya/serious.png?v=20261216",
+        "smile": "img/character/takuya/smile.png?v=20261216"
       },
       "name": "大西拓也"
     },
     "todo": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/todo/angry.png",
-        "normal": "img/character/todo/normal.png",
-        "smile": "img/character/todo/smile.png"
+        "angry": "img/character/todo/angry.png?v=20261216",
+        "normal": "img/character/todo/normal.png?v=20261216",
+        "smile": "img/character/todo/smile.png?v=20261216"
       },
       "name": "藤堂誠一"
     }
@@ -149,7 +149,7 @@
             {
               "bgm": "title",
               "expression": "normal",
-              "image": "img/scene/ferry.png",
+              "image": "img/scene/ferry.png?v=20261216",
               "place": "フェリー「しおかぜ」甲板",
               "speaker": "shinohara",
               "text": "翌朝、篠原は岡部船長のフェリーで鉄浜島へ渡った。"
@@ -159,7 +159,7 @@
         }
       ],
       "hideItemsCommand": true,
-      "image": "img/scene/sunset.png",
+      "image": "img/scene/sunset.png?v=20261216",
       "lines": [
         "第1章「潮見島――半券の日付」　ここまで。",
         "澪はフェリーに乗っていない。では、どこへ消えたのか。",
@@ -187,7 +187,7 @@
           "lines": [
             {
               "bgm": "ending",
-              "image": "img/scene/sunset.png",
+              "image": "img/scene/sunset.png?v=20261216",
               "place": "鉄浜島・夕景",
               "speaker": null,
               "text": "翌朝、篠原は神楽島行きのフェリーに乗った。"
@@ -196,11 +196,11 @@
         }
       ],
       "hideItemsCommand": true,
-      "image": "img/scene/sunset.png",
+      "image": "img/scene/sunset.png?v=20261216",
       "lines": [
         {
           "bgm": "ending",
-          "image": "img/scene/sunset.png",
+          "image": "img/scene/sunset.png?v=20261216",
           "place": "鉄浜島・夕景",
           "speaker": null,
           "text": "第2章「鉄浜島――錆びたドック」　ここまで。"
@@ -230,7 +230,7 @@
           "lines": [
             {
               "bgm": "ending",
-              "image": "img/scene/sunset.png",
+              "image": "img/scene/sunset.png?v=20261216",
               "place": "神楽島・朝の海",
               "speaker": null,
               "text": "フェリーは朝の海を進み、蜜柑島へ向かった。"
@@ -239,11 +239,11 @@
         }
       ],
       "hideItemsCommand": true,
-      "image": "img/scene/sunset.png",
+      "image": "img/scene/sunset.png?v=20261216",
       "lines": [
         {
           "bgm": "ending",
-          "image": "img/scene/sunset.png",
+          "image": "img/scene/sunset.png?v=20261216",
           "place": "神楽島・朝の海",
           "speaker": null,
           "text": "翌朝。篠原は蜜柑島行きのフェリーを待っていた。"
@@ -274,7 +274,7 @@
           "lines": [
             {
               "bgm": "ending",
-              "image": "img/scene/sunset.png",
+              "image": "img/scene/sunset.png?v=20261216",
               "place": "蜜柑島・夕景",
               "speaker": null,
               "text": "翌日、篠原と白石はフェリーで潮見島へ戻った。島は秋祭りの夜を迎えようとしていた。"
@@ -283,11 +283,11 @@
         }
       ],
       "hideItemsCommand": true,
-      "image": "img/scene/sunset.png",
+      "image": "img/scene/sunset.png?v=20261216",
       "lines": [
         {
           "bgm": "ending",
-          "image": "img/scene/sunset.png",
+          "image": "img/scene/sunset.png?v=20261216",
           "place": "蜜柑島・夕景",
           "speaker": null,
           "text": "夕日が、潮の満ち始めた砂州を橙色に染めていた。"
@@ -319,11 +319,11 @@
         }
       ],
       "hideItemsCommand": true,
-      "image": "img/scene/ferry.png",
+      "image": "img/scene/ferry.png?v=20261216",
       "lines": [
         {
           "bgm": "title",
-          "image": "img/scene/ferry.png",
+          "image": "img/scene/ferry.png?v=20261216",
           "place": "フェリー「しおかぜ」甲板・朝",
           "speaker": null,
           "text": "朝の海は穏やかだった。潮見島が、少しずつ遠ざかっていく。"
@@ -333,7 +333,7 @@
         {
           "bgm": "title",
           "expression": "smile",
-          "image": "img/scene/ferry.png",
+          "image": "img/scene/ferry.png?v=20261216",
           "place": "フェリー「しおかぜ」甲板・朝",
           "speaker": "shinohara",
           "text": "篠原は甲板で、離れて暮らす娘への手紙を書き始めた。"
@@ -396,7 +396,7 @@
             {
               "bgm": "explore",
               "expression": "angry",
-              "image": "img/scene/dock.png",
+              "image": "img/scene/dock.png?v=20261216",
               "place": "鉄浜造船所・ドック",
               "speaker": "kubota",
               "text": "「源三さん、署名簿の写しが拓也の部屋に隠されていました。日誌には『澪に預けた』と」"
@@ -414,7 +414,7 @@
           "lines": [
             {
               "bgm": "explore",
-              "image": "img/scene/dock.png",
+              "image": "img/scene/dock.png?v=20261216",
               "place": "鉄浜造船所・ドック",
               "speaker": null,
               "text": "造船所を出て、拓也の下宿へ向かった。"
@@ -429,11 +429,11 @@
           ]
         }
       ],
-      "image": "img/scene/dock.png",
+      "image": "img/scene/dock.png?v=20261216",
       "lines": [
         {
           "bgm": "explore",
-          "image": "img/scene/dock.png",
+          "image": "img/scene/dock.png?v=20261216",
           "place": "鉄浜造船所・ドック",
           "speaker": null,
           "text": "巨大なドックが、船のいないまま口を開けている。壁は錆び、底には水たまり。"
@@ -484,7 +484,7 @@
         }
       ],
       "expression": "normal",
-      "image": "img/scene/ferry.png",
+      "image": "img/scene/ferry.png?v=20261216",
       "lines": [
         "瀬戸内の海は、思っていたより穏やかだった。",
         "警視庁捜査一課、篠原圭。38歳。休暇を取って、島へ向かうフェリーに乗っている。",
@@ -545,7 +545,7 @@
             {
               "bgm": "festival_day",
               "expression": "surprised",
-              "image": "img/scene/kagura_festival.png",
+              "image": "img/scene/kagura_festival.png?v=20261216",
               "place": "神楽島・祭りの通り",
               "speaker": "aoi",
               "text": "「……その写真、見せてもらえますか。あ、すみません。地元紙の白石葵です」"
@@ -566,7 +566,7 @@
             {
               "bgm": "festival_day",
               "expression": "normal",
-              "image": "img/scene/kagura_festival.png",
+              "image": "img/scene/kagura_festival.png?v=20261216",
               "place": "神楽島・祭りの通り",
               "speaker": "aoi",
               "text": "白石は封筒を差し出した。「澪さんから、私宛てに届いた手紙です」"
@@ -595,7 +595,7 @@
             {
               "bgm": "festival_day",
               "expression": "normal",
-              "image": "img/scene/kagura_festival.png",
+              "image": "img/scene/kagura_festival.png?v=20261216",
               "place": "神楽島・祭りの通り",
               "speaker": "aoi",
               "text": "「今夜の夜神楽が、澪さんとの約束の場所です。神楽殿の裏で待つことになってます」"
@@ -607,11 +607,11 @@
           "speaker": "aoi"
         }
       ],
-      "image": "img/scene/kagura_festival.png",
+      "image": "img/scene/kagura_festival.png?v=20261216",
       "lines": [
         {
           "bgm": "festival_day",
-          "image": "img/scene/kagura_festival.png",
+          "image": "img/scene/kagura_festival.png?v=20261216",
           "place": "神楽島・祭りの通り",
           "speaker": null,
           "text": "神楽島。秋祭りの日で、通りには屋台が並び、遠くで太鼓の音がしていた。"
@@ -664,7 +664,7 @@
             {
               "bgm": "festival_night",
               "expression": "surprised",
-              "image": "img/scene/kagura_shrine.png",
+              "image": "img/scene/kagura_shrine.png?v=20261216",
               "place": "神楽島・神社",
               "speaker": "aoi",
               "text": "「見張られてる……。藤堂側の人間が、この祭りにも来てるんですね」"
@@ -681,7 +681,7 @@
           "lines": [
             {
               "bgm": "festival_night",
-              "image": "img/scene/kagura_shrine.png",
+              "image": "img/scene/kagura_shrine.png?v=20261216",
               "place": "神楽島・神社",
               "speaker": null,
               "text": "石段を下りて、祭りの通りへ戻った。"
@@ -689,11 +689,11 @@
           ]
         }
       ],
-      "image": "img/scene/kagura_shrine.png",
+      "image": "img/scene/kagura_shrine.png?v=20261216",
       "lines": [
         {
           "bgm": "festival_night",
-          "image": "img/scene/kagura_shrine.png",
+          "image": "img/scene/kagura_shrine.png?v=20261216",
           "place": "神楽島・神社",
           "speaker": null,
           "text": "夜。神社の境内では、提灯に照らされた神楽殿で夜神楽が始まろうとしていた。"
@@ -723,7 +723,7 @@
             {
               "bgm": "explore",
               "expression": "normal",
-              "image": "img/scene/mikan_orchard.png",
+              "image": "img/scene/mikan_orchard.png?v=20261216",
               "place": "蜜柑島・柑橘畑",
               "speaker": "aoi",
               "text": "「開発予定地は、もともと柑橘畑でした。補助金は土地の面積で決まるんです」"
@@ -755,7 +755,7 @@
             {
               "bgm": "explore",
               "expression": "normal",
-              "image": "img/scene/mikan_orchard.png",
+              "image": "img/scene/mikan_orchard.png?v=20261216",
               "place": "蜜柑島・柑橘畑",
               "speaker": "todo",
               "text": "「刑事さんでしたか。島の未来のための開発です。何か問題でも？」"
@@ -780,7 +780,7 @@
           "lines": [
             {
               "bgm": "explore",
-              "image": "img/scene/mikan_orchard.png",
+              "image": "img/scene/mikan_orchard.png?v=20261216",
               "place": "蜜柑島・柑橘畑",
               "speaker": null,
               "text": "畑を下りて、海岸へ向かった。潮が引いていく音がする。"
@@ -797,7 +797,7 @@
             {
               "bgm": "tension",
               "expression": "normal",
-              "image": "img/scene/mikan_orchard.png",
+              "image": "img/scene/mikan_orchard.png?v=20261216",
               "place": "蜜柑島・柑橘畑",
               "speaker": "todo",
               "text": "「まだ何か？　アリバイの話は終わったはずですが」"
@@ -818,11 +818,11 @@
           "speaker": "todo"
         }
       ],
-      "image": "img/scene/mikan_orchard.png",
+      "image": "img/scene/mikan_orchard.png?v=20261216",
       "lines": [
         {
           "bgm": "explore",
-          "image": "img/scene/mikan_orchard.png",
+          "image": "img/scene/mikan_orchard.png?v=20261216",
           "place": "蜜柑島・柑橘畑",
           "speaker": null,
           "text": "蜜柑島。段々畑の柑橘が、夕方の光を受けて橙色に光っていた。"
@@ -874,7 +874,7 @@
             {
               "bgm": "explore",
               "expression": "normal",
-              "image": "img/scene/mikan_sandbar.png",
+              "image": "img/scene/mikan_sandbar.png?v=20261216",
               "place": "蜜柑島・海岸",
               "speaker": "okabe",
               "text": "「おう、刑事さん。潮見表なんか見て、どうした」"
@@ -899,7 +899,7 @@
           "lines": [
             {
               "bgm": "explore",
-              "image": "img/scene/mikan_sandbar.png",
+              "image": "img/scene/mikan_sandbar.png?v=20261216",
               "place": "蜜柑島・海岸",
               "speaker": null,
               "text": "砂州を背に、柑橘畑へ戻った。"
@@ -907,11 +907,11 @@
           ]
         }
       ],
-      "image": "img/scene/mikan_sandbar.png",
+      "image": "img/scene/mikan_sandbar.png?v=20261216",
       "lines": [
         {
           "bgm": "explore",
-          "image": "img/scene/mikan_sandbar.png",
+          "image": "img/scene/mikan_sandbar.png?v=20261216",
           "place": "蜜柑島・海岸",
           "speaker": null,
           "text": "海岸に出ると、潮が大きく引いていた。濡れた砂州が、海の向こうへ伸びている。"
@@ -972,7 +972,7 @@
             {
               "bgm": "explore",
               "expression": "normal",
-              "image": "img/scene/minshuku.png",
+              "image": "img/scene/minshuku.png?v=20261216",
               "place": "民宿「みやけ」",
               "speaker": "kazuko",
               "text": "「この半券、日付が一日ずれています。澪さんは本当に、あの日のフェリーに乗ったんでしょうか」"
@@ -981,7 +981,7 @@
             "「やっぱり……。あの子は、島を出てなんかいないんです」",
             {
               "bgm": "ending",
-              "image": "img/scene/sunset.png",
+              "image": "img/scene/sunset.png?v=20261216",
               "place": "潮見島・夕景",
               "speaker": null,
               "text": "篠原は窓の外を見た。夕日に染まる海と、島々の影。"
@@ -1000,7 +1000,7 @@
         }
       ],
       "expression": "normal",
-      "image": "img/scene/minshuku.png",
+      "image": "img/scene/minshuku.png?v=20261216",
       "lines": [
         "民宿「みやけ」。玄関先に、干した魚と、植木鉢の花。",
         "女将の三宅和子が出迎えた。澪の母親だ。"
@@ -1063,7 +1063,7 @@
           ]
         }
       ],
-      "image": "img/scene/port.png",
+      "image": "img/scene/port.png?v=20261216",
       "lines": [
         "潮見島の港。潮の匂いと、魚市場の喧騒。迎えの車も、タクシーもいない。",
         "澪は帰省の翌日、ここからフェリーに乗って島を出たことになっている。"
@@ -1091,7 +1091,7 @@
             {
               "bgm": "festival_night",
               "expression": "normal",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": "aoi",
               "text": "「澪さんとは、祭りの人混みの中で落ち合う約束です。藤堂側の目を避けるには、人混みが一番ですから」"
@@ -1107,7 +1107,7 @@
           "lines": [
             {
               "bgm": "tension",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": null,
               "text": "屋台の列をゆっくり歩く。帰省客と島の人々の笑い声が、提灯の下で交錯していた。"
@@ -1126,7 +1126,7 @@
             {
               "bgm": "festival_night",
               "expression": "sad",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": "mio",
               "text": "「……篠原さん、ですね。母の手紙で、来てくださった方」"
@@ -1137,7 +1137,7 @@
             {
               "bgm": "festival_night",
               "expression": "smile",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": "mio",
               "text": "澪は封筒を差し出した。「帳簿の写し」を手に入れた。"
@@ -1154,7 +1154,7 @@
             {
               "bgm": "festival_night",
               "expression": "surprised",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": "aoi",
               "text": "「澪さん……！　本当に、生きて」"
@@ -1174,7 +1174,7 @@
             {
               "bgm": "tension",
               "expression": "angry",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": "todo",
               "text": "「刑事さん。祭りの夜に、何の真似ですか」"
@@ -1185,7 +1185,7 @@
             {
               "bgm": "tension",
               "expression": "normal",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": "todo",
               "text": "「……島の未来のためだった。私のやり方でなければ、島は終わっていた」"
@@ -1202,7 +1202,7 @@
           "lines": [
             {
               "bgm": "festival_night",
-              "image": "img/scene/shiomi_festival.png",
+              "image": "img/scene/shiomi_festival.png?v=20261216",
               "place": "潮見島・祭りの通り",
               "speaker": null,
               "text": "焼きそばの匂いと、綿あめの甘い香り。島を出た者も、残った者も、今夜は同じ通りを歩いている。"
@@ -1210,11 +1210,11 @@
           ]
         }
       ],
-      "image": "img/scene/shiomi_festival.png",
+      "image": "img/scene/shiomi_festival.png?v=20261216",
       "lines": [
         {
           "bgm": "festival_night",
-          "image": "img/scene/shiomi_festival.png",
+          "image": "img/scene/shiomi_festival.png?v=20261216",
           "place": "潮見島・祭りの通り",
           "speaker": null,
           "text": "潮見島の秋祭り。提灯の灯りが坂道の通りを照らし、屋台の湯気と太鼓の音が夜に溶けていた。"
@@ -1244,7 +1244,7 @@
             {
               "bgm": "ending",
               "expression": "smile",
-              "image": "img/scene/shiomi_minshuku_night.png",
+              "image": "img/scene/shiomi_minshuku_night.png?v=20261216",
               "place": "民宿「みやけ」・夜",
               "speaker": "kazuko",
               "text": "「澪……？　澪なの？」"
@@ -1264,7 +1264,7 @@
             {
               "bgm": "ending",
               "expression": "smile",
-              "image": "img/scene/shiomi_minshuku_night.png",
+              "image": "img/scene/shiomi_minshuku_night.png?v=20261216",
               "place": "民宿「みやけ」・夜",
               "speaker": "mio",
               "text": "「篠原さん、ありがとうございました。拓也のことも、島のことも、やっと前に進めます」"
@@ -1281,7 +1281,7 @@
           "lines": [
             {
               "bgm": "festival_night",
-              "image": "img/scene/shiomi_minshuku_night.png",
+              "image": "img/scene/shiomi_minshuku_night.png?v=20261216",
               "place": "民宿「みやけ」・夜",
               "speaker": null,
               "text": "坂道を下りて、祭りの通りへ戻った。"
@@ -1289,11 +1289,11 @@
           ]
         }
       ],
-      "image": "img/scene/shiomi_minshuku_night.png",
+      "image": "img/scene/shiomi_minshuku_night.png?v=20261216",
       "lines": [
         {
           "bgm": "ending",
-          "image": "img/scene/shiomi_minshuku_night.png",
+          "image": "img/scene/shiomi_minshuku_night.png?v=20261216",
           "place": "民宿「みやけ」・夜",
           "speaker": null,
           "text": "祭りの喧騒を離れ、澪とともに民宿「みやけ」へ戻った。窓の灯りが、坂道を温かく照らしていた。"
@@ -1357,7 +1357,7 @@
           "lines": [
             {
               "bgm": "explore",
-              "image": "img/scene/takuya_room.png",
+              "image": "img/scene/takuya_room.png?v=20261216",
               "place": "拓也の下宿",
               "speaker": null,
               "text": "下宿を出て、造船所へ戻った。"
@@ -1372,11 +1372,11 @@
           ]
         }
       ],
-      "image": "img/scene/takuya_room.png",
+      "image": "img/scene/takuya_room.png?v=20261216",
       "lines": [
         {
           "bgm": "explore",
-          "image": "img/scene/takuya_room.png",
+          "image": "img/scene/takuya_room.png?v=20261216",
           "place": "拓也の下宿",
           "speaker": null,
           "text": "大家の許可を得て、拓也の部屋に入った。畳の部屋に、作業服と、窓の外のクレーン。"
@@ -1434,11 +1434,11 @@
           ]
         }
       ],
-      "image": "img/scene/tetsuhama_port.png",
+      "image": "img/scene/tetsuhama_port.png?v=20261216",
       "lines": [
         {
           "bgm": "explore",
-          "image": "img/scene/tetsuhama_port.png",
+          "image": "img/scene/tetsuhama_port.png?v=20261216",
           "place": "鉄浜島・港",
           "speaker": null,
           "text": "鉄浜島。造船所の島だ。港の向こうに、錆びたクレーンとドックが並んでいる。"

@@ -263,3 +263,13 @@
 - 検証：全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。
 - パッケージ画像とキャラクター設定画は今回対象外（旧画風のまま）。
 - git pushは未実施（親が実施）。
+
+## 2026-12-16 作画を参考画像の宮本崇の印象へ作り直し
+
+- 安田提示の参考画像3点（シルバー2425／25th Ward系）を元に再作画（ADR-0023、ADR-0022の画風定義を置き換え）。前回は旧画風との差が微妙で「変わらない」と感じられたため、暗くシャープ、写実寄りの顔、グラフィックノベル調、鋭いインク線と強い陰影、青灰色・ティール基調に鮮やかなアクセント、という印象をはっきり反映した。都市・サイバーパンク要素は持ち込まず、瀬戸内の島の風景・人物のまま質感と色調を取り入れた。
+- まず篠原＋フェリー甲板の見本（`materials/silver2425-sample/sample-shinohara-ferry.webp`）で旧画風と見て分かる差を確認してから全体へ展開。全キャラクター8人×表情3種（シートは `materials/waist-sheets/`、`tools/make_expression_cutouts.py` のrembgで切り抜き）と全背景13枚（原画 `materials/silver2425-scenes/*.webp`、表示用1008×567リサイズ・減色）を差し替え。設定・服装・髪型・年齢感、背景の場所・構図・時間帯は維持。旧ポートレート `img/character/<name>.png` も新画風に更新。
+- 旧素材は `materials/pre-silver2425-2026-12-16/`（前回シート・背景原画＋再開時点のimg一式）に退避。`materials/pre-miyamoto-2026-12-15/` は上書きしていない。
+- キャラクター表示は現行仕様維持（中央、顔中央やや上、ズーム176%、コード変更なし）。画像URLには `?v=20261216` を付けてキャッシュ回避。
+- 検証：全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。人物24点・背景13点のコンタクトシートとスクリーンショット verify/25（篠原・フェリー）・26（岡部・港）・44（澪・祭りの通り）で中央表示・顔位置・画風統一を目視確認。
+- パッケージ画像とキャラクター設定画は今回も対象外。
+- git pushは未実施（親が実施）。

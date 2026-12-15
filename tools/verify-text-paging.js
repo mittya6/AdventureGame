@@ -4,6 +4,8 @@
  * - 長文がページ分割され、▼表示→クリックで次ページへ進む
  * - タイプライター表示中クリックはそのページの全文表示、次クリックで次ページ
  * - Enter／スペースでもページ送りできる
+ * - メッセージが続く間（▼あり・タイプライター中）はコマンドを選択できず、
+ *   最後のページを表示し終えると選択できる（ADR-0015）
  * - バックログには全文が残り、セーブ／ロードでページ位置も復元される
  * - スマホ幅でも固定高さで崩れない
  * 実行: NODE_PATH=/tmp/setouchi-verify/node_modules node tools/verify-text-paging.js
@@ -86,6 +88,25 @@ async function main() {
     }
     return false;
   };
+  // コマンドボタン（もちもの含む）とシステムメニューの有効状態
+  const commandsState = () => page.evaluate(() => {
+    const btns = [...document.querySelectorAll("#command-menu button")];
+    const cs = btns.length ? getComputedStyle(btns[0]) : null;
+    return {
+      total: btns.length,
+      disabled: btns.filter((b) => b.disabled).length,
+      hasItems: btns.some((b) => b.textContent.includes("もちもの")),
+      itemsDisabled: btns.some((b) =>
+        b.textContent.includes("もちもの") && b.disabled),
+      menuClass: document.getElementById("command-menu")
+        .classList.contains("commands-disabled"),
+      opacity: cs ? Number(cs.opacity) : null,
+      cursor: cs ? cs.cursor : null,
+      systemEnabled: ["backlog-button", "save-button", "load-button",
+        "settings-button"].every((id) =>
+        !document.getElementById(id).disabled),
+    };
+  });
 
   await page.goto(url);
   await page.waitForTimeout(500);
@@ -98,6 +119,10 @@ async function main() {
   check("導入文は1ページで▼なし",
     s.pageCount === 1 && !s.hasNextPage && !s.pageIndicatorVisible,
     JSON.stringify({ pages: s.pageCount }));
+  let cmdState = await commandsState();
+  check("メッセージ終了後はコマンドが有効",
+    s.commandsEnabled && cmdState.disabled === 0 && !cmdState.menuClass,
+    JSON.stringify(cmdState));
 
   // 長文（和子からの手紙）はページ分割される
   check("手紙コマンド", await clickCmd("和子からの手紙"));
@@ -108,6 +133,37 @@ async function main() {
     JSON.stringify({ pages: s.pageCount, shown: s.textShown.length,
       full: s.textFull.length }));
   check("続きがあるとき▼が表示される", s.pageIndicatorVisible === true);
+  // ADR-0015: ページ送りが残っている間はコマンド（もちもの含む）選択不可。
+  // システムメニューは途中でも使える
+  cmdState = await commandsState();
+  check("ページ送り中は全コマンド無効（もちもの含む）・見た目も薄い",
+    !s.commandsEnabled && s.messageInProgress &&
+    cmdState.total > 0 && cmdState.disabled === cmdState.total &&
+    cmdState.hasItems && cmdState.itemsDisabled && cmdState.menuClass &&
+    cmdState.opacity < 1 && cmdState.cursor === "not-allowed" &&
+    cmdState.systemEnabled,
+    JSON.stringify(cmdState));
+  // 無効ボタンを無理にクリックしても実行されない
+  const beforeBlocked = await game();
+  const arrivalBtn = page.locator("#command-menu button")
+    .filter({ hasText: "潮見島に到着する" });
+  await arrivalBtn.click({ force: true });
+  await page.waitForTimeout(250);
+  s = await game();
+  check("ページ送り中のコマンドクリックは実行されない",
+    s.sceneId === beforeBlocked.sceneId &&
+    s.pageIndex === beforeBlocked.pageIndex &&
+    s.backlogLength === beforeBlocked.backlogLength &&
+    s.textFull === beforeBlocked.textFull,
+    JSON.stringify({ scene: s.sceneId, page: s.pageIndex }));
+  // 矢印キーでも選択が動かない
+  await page.evaluate(() => document.getElementById("text-window").focus());
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(150);
+  s = await game();
+  check("ページ送り中は矢印キーで選択が動かない",
+    s.selected === beforeBlocked.selected,
+    JSON.stringify({ selected: s.selected }));
   check("枠の高さとコマンド位置が文章量で変わらない",
     longLayout.textHeight === shortLayout.textHeight &&
     longLayout.menuY === shortLayout.menuY,
@@ -130,6 +186,11 @@ async function main() {
     !s.hasNextPage && !s.pageIndicatorVisible &&
     s.pageIndex === s.pageCount - 1,
     JSON.stringify({ index: s.pageIndex, pages: s.pageCount }));
+  cmdState = await commandsState();
+  check("最後のページを表示し終えるとコマンドが有効になる",
+    s.commandsEnabled && !s.messageInProgress &&
+    cmdState.disabled === 0 && !cmdState.menuClass,
+    JSON.stringify(cmdState));
   check("全ページを連結すると全文になる",
     joined === s.textFull.replace(/\n/g, ""),
     `${joined.length}/${s.textFull.replace(/\n/g, "").length}`);
@@ -175,6 +236,10 @@ async function main() {
     s.pageIndex === 0 && s.textShown.length > 0 &&
     s.textShown.length < s.textPageFull.length && !s.pageIndicatorVisible,
     `${s.textShown.length}/${s.textPageFull.length}`);
+  cmdState = await commandsState();
+  check("タイプライター表示中はコマンド無効",
+    !s.commandsEnabled && cmdState.disabled === cmdState.total,
+    JSON.stringify(cmdState));
   await page.click("#text-window");
   await page.waitForTimeout(150);
   s = await game();
@@ -182,11 +247,20 @@ async function main() {
     s.pageIndex === 0 && s.textShown === s.textPageFull &&
     s.pageIndicatorVisible,
     JSON.stringify({ index: s.pageIndex }));
+  cmdState = await commandsState();
+  check("全文表示後も次ページがあればコマンド無効",
+    !s.commandsEnabled && cmdState.disabled === cmdState.total,
+    JSON.stringify(cmdState));
   await page.click("#text-window");
   await page.waitForTimeout(150);
   s = await game();
   check("全文表示後のクリックで次ページへ",
     s.pageIndex === 1, JSON.stringify({ index: s.pageIndex }));
+  cmdState = await commandsState();
+  check("最後のページの表示途中はコマンド無効",
+    !s.hasNextPage && s.textShown.length < s.textPageFull.length &&
+    !s.commandsEnabled && cmdState.disabled === cmdState.total,
+    JSON.stringify({ shown: s.textShown.length, full: s.textPageFull.length }));
 
   // Enter／スペースでも送れる（表示途中→全文、全文→次ページ or 終了）
   await page.evaluate(() => document.getElementById("text-window").focus());
@@ -203,6 +277,15 @@ async function main() {
     check("Enterで次ページへ", s.pageIndex === 2,
       JSON.stringify({ index: s.pageIndex }));
   }
+
+  // 最後のページを表示し終えると有効になって実行できる
+  s = await game();
+  cmdState = await commandsState();
+  check("最後のページを表示し終えるとコマンド有効",
+    s.commandsEnabled && cmdState.disabled === 0,
+    JSON.stringify(cmdState));
+  check("有効になったコマンドを実行できる",
+    await clickCmd("海と島々"));
 
   // スマホ幅: 固定高さ・ページ分割・横スクロールなし
   const mobile = await context.newPage();

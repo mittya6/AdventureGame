@@ -238,6 +238,34 @@ body {
   color: #fff;
 }
 
+/* メッセージが続く間はコマンド選択不可（ADR-0015）。
+ * 全体を薄く落とし、ホバーでも光らない。既読の✓は残るが色も落とし、
+ * 選択中ハイライトは金枠を弱めて「今は押せない」ことが分かる形にする。 */
+#command-menu button:disabled {
+  background: #141b26;
+  border-color: #2a3345;
+  color: #5f7089;
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+#command-menu button:disabled .visited-mark {
+  color: #7a6a4a;
+}
+
+#command-menu button:disabled:hover {
+  background: #141b26;
+  border-color: #2a3345;
+  color: #5f7089;
+}
+
+#command-menu button.selected:disabled,
+#command-menu button.selected:disabled:hover {
+  background: #1a2331;
+  border-color: #6b5a38;
+  color: #8b9bb2;
+}
+
 #hint {
   font-size: 12.5px;
   color: #b3c2d4;

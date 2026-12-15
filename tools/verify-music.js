@@ -49,7 +49,18 @@ async function main() {
   page.on("response", (r) => { if (r.status() >= 400) badResponses.push(r.url()); });
 
   const bgm = () => page.evaluate(() => window.__bgmState());
+  // メッセージが続く間はコマンドを選べない（ADR-0015）ため、
+  // コマンド実行前に本文クリックで最後のページまで読み切る
+  const finishMessage = async () => {
+    for (let i = 0; i < 30; i += 1) {
+      const s = await page.evaluate(() => window.__gameState());
+      if (s.commandsEnabled) return;
+      await page.click("#text-window");
+      await page.waitForTimeout(120);
+    }
+  };
   const clickCmd = async (labelPart) => {
+    await finishMessage();
     const btns = page.locator("#command-menu button");
     const n = await btns.count();
     for (let i = 0; i < n; i += 1) {

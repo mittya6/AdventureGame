@@ -52,11 +52,14 @@
  * - 画像が切り替わる場面では、読み込み完了→画像切替→テキスト開始の順を保証する
  * - 読み込み失敗時はテキストを止めずに進める
  *
- * テキスト表示（ADR-0013）:
+ * テキスト表示（ADR-0013、コマンド無効化はADR-0015）:
  * - テキスト枠は4行分の固定高さ。長い文章は実測でページ分割し、
  *   本文クリック／Enter／スペースで次のページへ進む（続きは▼で示す）
  * - タイプライター表示中のクリックはそのページの全文表示、
  *   全文表示後のクリックで次ページ。バックログには全文が残る
+ * - メッセージが続く間（画像待ち・タイプライター表示中・次ページあり）は
+ *   下のコマンド（もちもの含む）を選択できない。最後のページを
+ *   表示し終えたら有効になる。システムメニューは途中でも使える
  *
  * 文章途中の演出切替（ADR-0014）:
  * - lines の行オブジェクト {text, image, place, speaker, expression, bgm} で、
@@ -403,11 +406,37 @@ function hasNextPage() {
   return paging.index < paging.pages.length - 1;
 }
 
+/* メッセージがまだ続いているか（ADR-0015）。
+ * 画像読み込み待ち・タイプライター表示中・次ページが残っている間は
+ * 下のコマンドを選択できない。最後のページを表示し終えたら選べる。 */
+function messageInProgress() {
+  return !!pendingDisplay || !!typewriter.timer || hasNextPage();
+}
+
+/* コマンドボタンの有効／無効を現在のメッセージ状態に合わせる。
+ * 「もちもの」もコマンドメニューの一員として同じ扱いにする
+ * （途中で開くと表示中のメッセージが置き換わってしまうため）。
+ * ヘッダーのシステムメニュー（ログ／セーブ／ロード／設定）は
+ * メッセージ途中でも使える（読み返し・中断・速度変更のため）。 */
+function updateCommandAvailability() {
+  const disabled = messageInProgress();
+  el.menu.classList.toggle("commands-disabled", disabled);
+  [...el.menu.children].forEach((btn) => {
+    btn.disabled = disabled;
+    if (disabled) {
+      btn.setAttribute("aria-disabled", "true");
+    } else {
+      btn.removeAttribute("aria-disabled");
+    }
+  });
+}
+
 function updatePageIndicator() {
   // 続きがあり、現在ページが全文表示済みのときだけ▼を出す
   const show = hasNextPage() && !typewriter.timer && !pendingDisplay;
   el.pageIndicator.hidden = !show;
   el.text.title = show ? "クリックで次の文章へ" : "クリックで次へ";
+  updateCommandAvailability();
 }
 
 /* 実測用要素: 本文と同じ幅・書体・行高で不可視描画し、高さを測る */
@@ -623,6 +652,7 @@ function showLines(lines, opts) {
     seq, applyImages: options.applyImages, full,
     pageIndex: options.pageIndex,
   };
+  updateCommandAvailability(); // 画像待ちの間もコマンドは選べない
   Promise.all(waiting.map((src) => preloadImage(src))).then(() => {
     if (!pendingDisplay || pendingDisplay.seq !== seq) return; // 新しい表示に置き換わった
     pendingDisplay = null;
@@ -730,12 +760,14 @@ function renderMenu() {
     btn.appendChild(document.createTextNode(cmd.label));
     if (i === state.selected) btn.classList.add("selected");
     btn.addEventListener("mouseenter", () => {
+      if (messageInProgress()) return; // メッセージ中は選択も動かさない
       state.selected = i;
       renderMenuSelection();
     });
     btn.addEventListener("click", () => executeCommand(i));
     el.menu.appendChild(btn);
   });
+  updateCommandAvailability();
 }
 
 function renderMenuSelection() {
@@ -814,7 +846,8 @@ function enterScene(sceneId, opts) {
 function executeCommand(index) {
   const cmd = state.visibleCommands[index];
   if (!cmd) return;
-  finishTypewriter(); // 表示途中ならまず全文を出してから進む
+  // メッセージが続く間は実行しない（ボタン無効化の二重の守り、ADR-0015）
+  if (messageInProgress()) return;
   if (cmd.action) {
     cmd.action();
     return;
@@ -1029,6 +1062,9 @@ window.__gameState = () => ({
   hasNextPage: hasNextPage(),
   pageIndicatorVisible: !el.pageIndicator.hidden,
   pendingImage: !!pendingDisplay,
+  messageInProgress: messageInProgress(),
+  commandsEnabled: !messageInProgress(),
+  selected: state.selected,
 });
 
 document.addEventListener("keydown", (ev) => {
@@ -1042,11 +1078,13 @@ document.addEventListener("keydown", (ev) => {
       target.closest("input, select, textarea")) return;
   if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
     ev.preventDefault();
+    if (messageInProgress()) return; // メッセージ中は選択を動かさない
     state.selected =
       (state.selected + 1) % Math.max(state.visibleCommands.length, 1);
     renderMenuSelection();
   } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
     ev.preventDefault();
+    if (messageInProgress()) return;
     const n = Math.max(state.visibleCommands.length, 1);
     state.selected = (state.selected - 1 + n) % n;
     renderMenuSelection();

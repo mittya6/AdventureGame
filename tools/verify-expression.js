@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-/* 人物の風景前表示と表情切替（ADR-0012）の検証:
- * - 人物が情景（scene-view）の中に重なって立ち、下端が情景の下端にそろう
+/* 人物の風景前表示と表情切替（ADR-0012／0016）の検証:
+ * - 人物が情景（scene-view）の真ん中に重なって立ち、下端が情景の下端にそろう
+ * - 名前プレートも人物の中央にそろう
+ * - 全表情画像に端のフェードがない（半透明ピクセルがわずか）
  * - speaker＋expression で表情画像が切り替わる（和子 normal→angry、岡部 serious）
  * - 岡部の帽子左端が風景左端から十分内側にある（切り抜き欠けの再発防止）
  * - 話者なしコマンドでは人物が隠れる
@@ -108,8 +110,13 @@ async function main() {
     const box = document.getElementById("portrait-box");
     const scene = document.getElementById("scene-view");
     const img = document.getElementById("portrait");
+    const name = document.getElementById("portrait-name");
+    const label = document.getElementById("place-label");
     const br = box.getBoundingClientRect();
     const sr = scene.getBoundingClientRect();
+    const nr = name.getBoundingClientRect();
+    const lr = label.getBoundingClientRect();
+    const sceneCenter = sr.left + sr.width / 2;
     return {
       hidden: box.hidden,
       src: img.getAttribute("src"),
@@ -117,6 +124,16 @@ async function main() {
       bottomGap: Math.round(sr.bottom - br.bottom),
       heightRatio: br.height / sr.height,
       leftGap: Math.round(br.left - sr.left),
+      // 人物・名前プレートの中心と情景中心のずれ（中央表示の確認）
+      centerOffset: (br.left + br.width / 2) - sceneCenter,
+      nameCenterOffset: (nr.left + nr.width / 2) - sceneCenter,
+      // 場所ラベル（右上）と人物ボックスの重なり面積
+      labelOverlap: Math.max(0,
+        Math.min(br.right, lr.right) - Math.max(br.left, lr.left)) *
+        Math.max(0, Math.min(br.bottom, lr.bottom) -
+          Math.max(br.top, lr.top)),
+      // 人物ボックス上端と場所ラベル下端の差（スマホで頭と重ならない確認）
+      labelBottomGap: br.top - lr.bottom,
       sceneWidth: sr.width,
       sceneHeight: sr.height,
       boxWidth: br.width,
@@ -124,6 +141,28 @@ async function main() {
       state: window.__gameState(),
     };
   });
+  // 全表情画像の半透明ピクセル率。端フェードがあると10%以上になる
+  // （2026-12-15実測: フェードあり10〜19%、なし約2%）。
+  const semiRatios = (srcs) => page.evaluate(async (list) => {
+    const ratios = {};
+    for (const src of list) {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let semi = 0;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] > 0 && pixels[i] < 250) semi += 1;
+      }
+      ratios[src] = semi / (canvas.width * canvas.height);
+    }
+    return ratios;
+  }, srcs);
   // 画像上部45%（帽子・頭部）の不透明ピクセル左端を、現在の表示倍率で
   // 風景左端からの距離に換算する。素材自体で帽子が欠けていても、
   // 透明余白だけではこの値が大きくならない場合があるため目視も併用する。
@@ -174,10 +213,21 @@ async function main() {
     !info.hidden && info.src === "img/character/shinohara/normal.png" &&
     info.state.speaker === "shinohara" && info.state.expression === "normal",
     JSON.stringify(info.src));
-  check("人物が情景の中に重なり下端がそろう",
+  check("人物が情景の真ん中に重なり下端がそろう",
     info.inScene && Math.abs(info.bottomGap) <= 2 &&
-    info.heightRatio > 0.85 && info.leftGap >= 0 && info.leftGap < 60,
-    `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} left=${info.leftGap}`);
+    info.heightRatio > 0.85 && Math.abs(info.centerOffset) <= 2 &&
+    Math.abs(info.nameCenterOffset) <= 2,
+    `bottomGap=${info.bottomGap} ratio=${info.heightRatio.toFixed(2)} ` +
+    `centerOffset=${info.centerOffset.toFixed(1)} ` +
+    `nameOffset=${info.nameCenterOffset.toFixed(1)}`);
+  const exprSrcs = Object.values(data.characters)
+    .flatMap((def) => Object.values(def.expressions || {}));
+  const ratios = await semiRatios(exprSrcs);
+  const worst = Object.entries(ratios)
+    .sort((a, b) => b[1] - a[1])[0];
+  check("全表情画像に端のフェードがない（半透明率5%未満）",
+    Object.values(ratios).every((r) => r < 0.05),
+    `worst=${worst[0]} ${(worst[1] * 100).toFixed(2)}%`);
   await page.screenshot({ path: path.join(ROOT, "verify/25-expression-ferry.png") });
 
   // 手紙を読む場面: 和子はその場にいないので人物を表示しない
@@ -245,10 +295,14 @@ async function main() {
     innerW: window.innerWidth,
   }));
   info = await portraitInfo();
-  check("スマホ幅で横スクロールなし・人物は情景内",
+  check("スマホ幅で横スクロールなし・人物は情景の真ん中",
     mobile.scrollW <= mobile.innerW && info.inScene &&
-    Math.abs(info.bottomGap) <= 2,
-    JSON.stringify(mobile));
+    Math.abs(info.bottomGap) <= 2 && Math.abs(info.centerOffset) <= 2 &&
+    // 座布団グラデーションの下側padding分（約22px）の重なりは許容し、
+    // ラベル文字自体が頭より上に収まることを見る
+    info.leftGap >= 0 && info.labelBottomGap >= -24,
+    `${JSON.stringify(mobile)} centerOffset=${info.centerOffset.toFixed(1)} ` +
+    `left=${info.leftGap} labelBottomGap=${info.labelBottomGap.toFixed(1)}`);
   await page.screenshot({ path: path.join(ROOT, "verify/28-expression-mobile.png") });
 
   check("JSエラーなし", errors.length === 0, errors.join(" | "));

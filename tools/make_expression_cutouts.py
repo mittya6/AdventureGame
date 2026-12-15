@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """設定画（materials/character-sheets/）の表情差分バストアップを切り出し、
-背景を透過して img/character/<name>/<expression>.png に保存する（ADR-0012）。
+背景を透過して img/character/<name>/<expression>.png に保存する（ADR-0016）。
 
 - 切り出し範囲は設定画の構成（左に全身、右に表情差分3つ）に合わせた固定比率。
   設定画を作り直したら BOXES の見直しと目視確認が必要。
 - 背景除去は rembg（u2net_human_seg）。隣の表情差分が端に写り込む場合は、
   中央の人物とつながっていない成分を落として除去する。
-- 下端は風景に溶けるようアルファをグラデーションで落とす。
+- アルファはレベル補正で締めて輪郭をはっきりさせる。下端フェードは
+  しない（端が透明に溶けると幽霊っぽく見えるため、2026-12-15 安田指摘）。
 実行: python3 tools/make_expression_cutouts.py [name ...]
 （rembg[cpu] と Pillow が必要。初回はモデルをダウンロードする。
 名前を指定すると、その人物だけ再生成する）
@@ -83,13 +84,16 @@ def keep_center_component(alpha):
     return np.where(near, alpha, 0).astype(np.uint8)
 
 
-def fade_bottom(alpha, fade_ratio=0.16):
-    """下端をグラデーションで透過し、風景の前に立っている見た目にする。"""
-    h = alpha.shape[0]
-    fade = max(1, int(h * fade_ratio))
-    ramp = np.ones(h, dtype=np.float32)
-    ramp[h - fade:] = np.linspace(1.0, 0.0, fade)
-    return (alpha.astype(np.float32) * ramp[:, None]).astype(np.uint8)
+def harden_alpha(alpha, low=48, high=176):
+    """アルファのレベルを締め、輪郭のはっきりした切り抜きにする。
+
+    rembg のアルファは縁で数pxかけて緩やかに落ちるため、そのままだと
+    設定画の暗い背景色が半透明に残り、端が溶けた幽霊っぽい見た目になる。
+    low 以下を完全透過、high 以上を完全不透明に寄せて半透明帯を狭める。
+    アンチエイリアスとして中間値は残す（完全な二値化はしない）。
+    """
+    scaled = (alpha.astype(np.float32) - low) * 255.0 / (high - low)
+    return np.clip(scaled, 0, 255).astype(np.uint8)
 
 
 def main():
@@ -112,7 +116,7 @@ def main():
             cut = remove(crop, session=session)  # RGBA
             arr = np.array(cut)
             alpha = keep_center_component(arr[:, :, 3])
-            alpha = fade_bottom(alpha)
+            alpha = harden_alpha(alpha)
             arr[:, :, 3] = alpha
             img = Image.fromarray(arr, "RGBA")
             bbox = img.getbbox()

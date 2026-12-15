@@ -174,3 +174,12 @@
 - 実測：再生成後の帽子左端（画像上部45%の不透明ピクセル左端を表示倍率で換算）は、風景左端からnormal 76.4px、smile 65.2px、serious 42.7px。seriousの表示ボックスは273.3×286.1px。スクリーンショット `verify/26-expression-okabe.png` で帽子全体と左余白を目視確認した。
 - 検証：verify-expressionに岡部3表情の帽子左端が35px以上内側である確認を追加し13項目PASS。回帰 verify-ui 27／verify-music 22／verify-chapter2 36／verify-image-order 11／verify-text-paging 32／verify-staged-background 56、すべてPASS／FAIL 0、JS/HTTPエラーなし。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 人物を中央表示にし、端のフェードを除去
+
+- 安田指摘：人物画像全般、端っこがフェードアウトで透明になって幽霊っぽい。きちんと表示してほしい。背景の真ん中に表示したい（ADR-0016。ADR-0012の左下配置・下端フェード・ドロップシャドウを置き換え）。
+- 切り抜き再生成：`tools/make_expression_cutouts.py` の `fade_bottom`（下端16%のアルファグラデーション）を廃止し、`harden_alpha`（アルファ48以下を完全透過、176以上を完全不透明に寄せるレベル補正）に置き換え。全24枚（8人×3表情）を設定画からrembgで再生成した。半透明ピクセル率は10〜19%→約2%（最悪でもaoi/smile 2.69%）。輪郭ははっきりし、下端は情景の下端に直線で接する。透明余白（左右44px・上22px）は全人物に適用された（従来は岡部のみ再生成済みだった）。
+- 中央表示：`src/style.css` の `#portrait-box` を左寄せ（left:10px）から水平中央（left:50%＋translateX(-50%)）へ。名前プレートも中央にそろえ、ドロップシャドウは外した。場所ラベルは右上のまま（デスクトップでは頭と重ならない）。スマホ幅では人物高さを94%→86%に下げ、ラベル文字が頭より上に収まるようにした（座布団グラデーションの下側は頭上部にかかる場合あり）。
+- 岡部の帽子左端は風景左端からnormal 308.7px／smile 298.0px／serious 275.0pxで、見切れ再発なし。
+- 検証：verify-expressionに中央表示（中心ずれ0.0px）・名前プレート中央・全24枚の半透明率5%未満・スマホ中央表示の確認を追加し14項目PASS。スクリーンショット verify/25（篠原）・26（岡部）・27（和子）・28（スマホ）・33（源三）を目視確認（中央表示、フェードなし、ラベル文字と頭の重なりなし）。回帰すべてPASS：verify-ui 27／verify-music 22／verify-chapter2 36／verify-image-order 11／verify-text-paging 32／verify-staged-background 56、JS/HTTPエラーなし。
+- git pushは未実施（親が実施）。

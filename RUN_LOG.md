@@ -231,3 +231,11 @@
 - 検証：新規 `tools/verify-chapter4.js` 94項目PASS／FAIL 0（第1章→第4章→章終了の通し、フラグ・持ち物・背景・BGM・人物表示の有無・往復と自由移動・JS/HTTPエラーなし）。スクリーンショット verify/39（柑橘畑）・40（藤堂）・41（砂州）・42（章終了）を目視確認。回帰すべてPASS：verify-ui 27／verify-music 22／verify-chapter2 36／verify-chapter3 55／verify-image-order 11（プリロード確認数を背景11枚・計35枚に更新）／verify-expression 14／verify-text-paging 32／verify-staged-background 56。
 - READMEの「現在遊べるのは」を第4章までに更新。
 - git pushは未実施（親が実施）。
+
+## 2026-12-15 第5章「潮見島――祭りの夜に」実装・全5章完結
+
+- 安田指示で最終章を実装（ADR-0020）。エンジン変更なし、データ追加のみ。第4章終了から「いどう：潮見島へ（第5章へ）」で進み、第4章終了文の「未実装」表記も解消。
+- 流れ：潮見島・祭りの通り（白石と打ち合わせ→人混みで澪発見→澪と再会し「帳簿の写し」入手→白石へ受け渡し→藤堂との決着・拓也の死の真相）→民宿「みやけ」・夜（和子と澪の再会→別れ）→エンディング（翌朝のフェリー甲板、藤堂逮捕・開発白紙・娘への手紙「島の人は、人のことをよく覚えている」「全5章、完結」）。詰みなし、往復・自由移動可。
+- 背景2枚新規生成（shiomi_festival.png／shiomi_minshuku_night.png、Claude画像生成で既存風景画を画風参照、1008×567リサイズ・減色、目視確認、プロンプトは img/scene/source/prompts.md 12・13）。BGMは既存曲再利用（festival_night／tension／ending／title）。
+- 検証：verify-chapter5 新規132項目PASS（第1章→エンディング通し）。回帰すべてPASS：verify-ui 27／verify-music 22／verify-chapter2 36／verify-chapter3 55／verify-chapter4 94／verify-image-order 11（プリロード37枚に更新）／verify-expression 14／verify-text-paging 32／verify-staged-background 56、JS/HTTPエラーなし。スクリーンショット verify/43〜46 目視確認。
+- READMEを全5章完結に更新。git pushは未実施（親が実施）。

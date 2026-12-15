@@ -86,6 +86,10 @@
       "desc": "神社の写真展示に貼られていた一枚。祭りの人混みの端に、帽子を目深にかぶった澪の姿が写り込んでいる。撮影は昨日の夕方。",
       "name": "祭りの写真"
     },
+    "ledger_copy": {
+      "desc": "拓也が澪に預けた、開発補助金の二重計上を示す帳簿の写し。澪が島々を移動しながら守り抜いた証拠だ。",
+      "name": "帳簿の写し"
+    },
     "letter": {
       "desc": "「娘の澪が帰省中に姿を消しました。警察は家出だと言って取り合ってくれません」――民宿を営む三宅和子からの相談の手紙。",
       "name": "和子からの手紙"
@@ -283,6 +287,19 @@
       "chapter": "第4章 蜜柑島――干潮の砂州",
       "commands": [
         {
+          "goto": "shiomi_festival",
+          "label": "いどう：潮見島へ（第5章へ）",
+          "lines": [
+            {
+              "bgm": "ending",
+              "image": "img/scene/sunset.png",
+              "place": "蜜柑島・夕景",
+              "speaker": null,
+              "text": "翌日、篠原と白石はフェリーで潮見島へ戻った。島は秋祭りの夜を迎えようとしていた。"
+            }
+          ]
+        },
+        {
           "goto": "mikan_orchard",
           "label": "いどう：柑橘畑へ戻る（自由に歩く）",
           "lines": [
@@ -302,7 +319,7 @@
         "藤堂のアリバイは崩れた。境界杭の傷と、帳簿の写しがそろえば、不正は公になる。",
         "そのとき白石の電話が鳴った。「澪さんからです。潮見島の祭りの夜に、姿を現すって」",
         "第4章「蜜柑島――干潮の砂州」　ここまで。",
-        "次章「潮見島――祭りの夜に」へつづく（未実装）。"
+        "次章「潮見島――祭りの夜に」へつづく。"
       ],
       "place": "蜜柑島・夕景",
       "theme": {
@@ -313,6 +330,58 @@
         "sky": [
           "#d97b5a",
           "#f2c99b"
+        ]
+      }
+    },
+    "chapter5_end": {
+      "bgm": "title",
+      "chapter": "第5章 潮見島――祭りの夜に",
+      "commands": [
+        {
+          "goto": "shiomi_festival",
+          "label": "いどう：祭りの通りへ戻る（自由に歩く）",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "image": "img/scene/ferry.png",
+              "place": "フェリー「しおかぜ」甲板・朝",
+              "speaker": null,
+              "text": "祭りの通りへ戻った。もう少し島を歩いてみよう。"
+            }
+          ]
+        }
+      ],
+      "image": "img/scene/ferry.png",
+      "lines": [
+        {
+          "bgm": "title",
+          "image": "img/scene/ferry.png",
+          "place": "フェリー「しおかぜ」甲板・朝",
+          "speaker": null,
+          "text": "朝の海は穏やかだった。潮見島が、少しずつ遠ざかっていく。"
+        },
+        "帳簿は白石の記事になり、藤堂は逮捕された。開発計画は白紙に戻った。",
+        "造船所の再建は決まらない。だが、工員たちの署名と、島の若い世代の声が残った。",
+        {
+          "bgm": "title",
+          "expression": "smile",
+          "image": "img/scene/ferry.png",
+          "place": "フェリー「しおかぜ」甲板・朝",
+          "speaker": "shinohara",
+          "text": "篠原は甲板で、離れて暮らす娘への手紙を書き始めた。"
+        },
+        "「島の人は、人のことをよく覚えている」",
+        "――『瀬戸内の澪標』　全5章、完結。"
+      ],
+      "place": "フェリー「しおかぜ」甲板・朝",
+      "theme": {
+        "sea": [
+          "#3d5a73",
+          "#1c2f42"
+        ],
+        "sky": [
+          "#a8c4d9",
+          "#e8d9b8"
         ]
       }
     },
@@ -1034,6 +1103,238 @@
         "sky": [
           "#8fc3e4",
           "#f2ecd8"
+        ]
+      }
+    },
+    "shiomi_festival": {
+      "bgm": "festival_night",
+      "chapter": "第5章 潮見島――祭りの夜に",
+      "commands": [
+        {
+          "expression": "normal",
+          "label": "はなす：白石葵",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "expression": "normal",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": "aoi",
+              "text": "「澪さんとは、祭りの人混みの中で落ち合う約束です。藤堂側の目を避けるには、人混みが一番ですから」"
+            },
+            "「帳簿の写しを受け取ったら、すぐに記事にします。今度こそ、逃がしません」"
+          ],
+          "setFlag": "plan_ch5",
+          "speaker": "aoi"
+        },
+        {
+          "bgm": "tension",
+          "label": "しらべる：祭りの人混み",
+          "lines": [
+            {
+              "bgm": "tension",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": null,
+              "text": "屋台の列をゆっくり歩く。帰省客と島の人々の笑い声が、提灯の下で交錯していた。"
+            },
+            "そのとき、人の波の向こうに、帽子を目深にかぶった若い女性の姿が見えた。",
+            "（澪だ。あの写真に写っていた、同じ帽子だ）"
+          ],
+          "requiresFlag": "plan_ch5",
+          "setFlag": "spotted_mio"
+        },
+        {
+          "expression": "sad",
+          "giveItem": "ledger_copy",
+          "label": "はなす：三宅澪",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "expression": "sad",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": "mio",
+              "text": "「……篠原さん、ですね。母の手紙で、来てくださった方」"
+            },
+            "三宅澪。写真のままの、しかし疲れ切った顔をしていた。彼女は生きていた。",
+            "「拓也が亡くなって、私も狙われてると思って……。フェリーに乗ったことにして、島々に身を隠してました」",
+            "「拓也は、帳簿の写しを私に預けてくれたんです。『島を、食い物にさせるな』って」",
+            {
+              "bgm": "festival_night",
+              "expression": "smile",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": "mio",
+              "text": "澪は封筒を差し出した。「帳簿の写し」を手に入れた。"
+            }
+          ],
+          "requiresFlag": "spotted_mio",
+          "setFlag": "met_mio",
+          "speaker": "mio"
+        },
+        {
+          "expression": "surprised",
+          "label": "はなす：白石葵（帳簿を渡す）",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "expression": "surprised",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": "aoi",
+              "text": "「澪さん……！　本当に、生きて」"
+            },
+            "篠原は帳簿の写しを白石に渡した。白石は封筒を胸に抱え、深く息を吐いた。",
+            "「境界杭の写真、潮見表、そしてこの帳簿。証拠はそろいました。明日の朝刊に載ります」"
+          ],
+          "requiresFlag": "met_mio",
+          "setFlag": "ledger_handed",
+          "speaker": "aoi"
+        },
+        {
+          "expression": "angry",
+          "goto": "shiomi_minshuku",
+          "label": "はなす：藤堂誠一",
+          "lines": [
+            {
+              "bgm": "tension",
+              "expression": "angry",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": "todo",
+              "text": "「刑事さん。祭りの夜に、何の真似ですか」"
+            },
+            "藤堂誠一が、人混みを分けて現れた。だが、その顔にはもう余裕がなかった。",
+            "「帳簿の写しは、白石記者に渡りました。境界杭の写真も、砂州のアリバイ崩しも、明日の記事になります」",
+            "「拓也さんの死も、事故ではなかった。帳簿を取り戻そうとしたあなたの部下と揉み合い、ドックから転落した」",
+            {
+              "bgm": "tension",
+              "expression": "normal",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": "todo",
+              "text": "「……島の未来のためだった。私のやり方でなければ、島は終わっていた」"
+            },
+            "「島の未来を決めるのは、島の人たちですよ、藤堂さん」",
+            "遠くで太鼓の音が止んだ。藤堂は肩を落とし、その場に立ち尽くしていた。"
+          ],
+          "requiresFlag": "ledger_handed",
+          "setFlag": "todo_resolved",
+          "speaker": "todo"
+        },
+        {
+          "label": "しらべる：屋台の通り",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "image": "img/scene/shiomi_festival.png",
+              "place": "潮見島・祭りの通り",
+              "speaker": null,
+              "text": "焼きそばの匂いと、綿あめの甘い香り。島を出た者も、残った者も、今夜は同じ通りを歩いている。"
+            }
+          ]
+        }
+      ],
+      "image": "img/scene/shiomi_festival.png",
+      "lines": [
+        {
+          "bgm": "festival_night",
+          "image": "img/scene/shiomi_festival.png",
+          "place": "潮見島・祭りの通り",
+          "speaker": null,
+          "text": "潮見島の秋祭り。提灯の灯りが坂道の通りを照らし、屋台の湯気と太鼓の音が夜に溶けていた。"
+        },
+        "澪は今夜、この祭りのどこかに姿を現す。白石葵も、帳簿の写しを受け取るため島に来ている。"
+      ],
+      "place": "潮見島・祭りの通り",
+      "theme": {
+        "sea": [
+          "#1d2c47",
+          "#0e1626"
+        ],
+        "sky": [
+          "#27355c",
+          "#4a5a86"
+        ]
+      }
+    },
+    "shiomi_minshuku": {
+      "bgm": "ending",
+      "chapter": "第5章 潮見島――祭りの夜に",
+      "commands": [
+        {
+          "expression": "smile",
+          "label": "はなす：和子",
+          "lines": [
+            {
+              "bgm": "ending",
+              "expression": "smile",
+              "image": "img/scene/shiomi_minshuku_night.png",
+              "place": "民宿「みやけ」・夜",
+              "speaker": "kazuko",
+              "text": "「澪……？　澪なの？」"
+            },
+            "和子は玄関先で立ち尽くし、それから娘を強く抱きしめた。",
+            "「家出なんかじゃ、なかったでしょう。母さんは、ずっと信じてたよ」",
+            "澪は声を上げて泣いていた。島を出た娘と、島に残った母の、長い夜が終わった。"
+          ],
+          "setFlag": "kazuko_reunion",
+          "speaker": "kazuko"
+        },
+        {
+          "expression": "smile",
+          "goto": "chapter5_end",
+          "label": "はなす：三宅澪",
+          "lines": [
+            {
+              "bgm": "ending",
+              "expression": "smile",
+              "image": "img/scene/shiomi_minshuku_night.png",
+              "place": "民宿「みやけ」・夜",
+              "speaker": "mio",
+              "text": "「篠原さん、ありがとうございました。拓也のことも、島のことも、やっと前に進めます」"
+            },
+            "「造船所がどうなるかは分からないけど、署名した人たちの声は残ってます。それが、拓也の残したものだから」",
+            "翌朝、篠原は東京へ戻るフェリーに乗った。"
+          ],
+          "requiresFlag": "kazuko_reunion",
+          "speaker": "mio"
+        },
+        {
+          "goto": "shiomi_festival",
+          "label": "いどう：祭りの通りへ戻る",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "image": "img/scene/shiomi_minshuku_night.png",
+              "place": "民宿「みやけ」・夜",
+              "speaker": null,
+              "text": "坂道を下りて、祭りの通りへ戻った。"
+            }
+          ]
+        }
+      ],
+      "image": "img/scene/shiomi_minshuku_night.png",
+      "lines": [
+        {
+          "bgm": "ending",
+          "image": "img/scene/shiomi_minshuku_night.png",
+          "place": "民宿「みやけ」・夜",
+          "speaker": null,
+          "text": "祭りの喧騒を離れ、澪とともに民宿「みやけ」へ戻った。窓の灯りが、坂道を温かく照らしていた。"
+        },
+        "玄関の戸が開く音がした。"
+      ],
+      "place": "民宿「みやけ」・夜",
+      "theme": {
+        "sea": [
+          "#1d2c47",
+          "#0e1626"
+        ],
+        "sky": [
+          "#27355c",
+          "#4a5a86"
         ]
       }
     },

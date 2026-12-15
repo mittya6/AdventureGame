@@ -239,3 +239,10 @@
 - 背景2枚新規生成（shiomi_festival.png／shiomi_minshuku_night.png、Claude画像生成で既存風景画を画風参照、1008×567リサイズ・減色、目視確認、プロンプトは img/scene/source/prompts.md 12・13）。BGMは既存曲再利用（festival_night／tension／ending／title）。
 - 検証：verify-chapter5 新規132項目PASS（第1章→エンディング通し）。回帰すべてPASS：verify-ui 27／verify-music 22／verify-chapter2 36／verify-chapter3 55／verify-chapter4 94／verify-image-order 11（プリロード37枚に更新）／verify-expression 14／verify-text-paging 32／verify-staged-background 56、JS/HTTPエラーなし。スクリーンショット verify/43〜46 目視確認。
 - READMEを全5章完結に更新。git pushは未実施（親が実施）。
+
+## 2026-12-15 第1章に拓也の伏線を追加
+
+- 安田指摘：第1章の最後に唐突に拓也の死について出てくる（chapter1_endで大西拓也が初登場していた）。
+- 修正（data/scenario.json の文章のみ、進行ゲート・フラグ変更なし）：岡部船長との会話に「幼馴染の拓也が事故で亡くなったばかり」と地の文での紹介を追加。港の掲示板に造船所閉鎖の貼り紙の隣の訃報として「大西拓也（26）」を追加。必経路の和子との会話に、拓也の事故死と澪が気にしていたこと、篠原の「時期が重なりすぎている」という気づきを追加。章最後の言及は「和子も岡部船長も口にした、あの青年だ」と既出人物への言及に変更。
+- 検証：verify-chapter2 36／verify-chapter3 55／verify-chapter4 94／verify-chapter5 132／verify-ui 27、すべてPASS／FAIL 0、JS/HTTPエラーなし。
+- git pushは未実施（親が実施）。

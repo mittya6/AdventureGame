@@ -33,6 +33,11 @@
  * - 設定: BGM音量とテキスト表示速度（タイプライター）。どちらも実際に効く
  * - 既読マーク: 一度選んだコマンドに✓と色変化。シーンごとに保持し、
  *   同じシーンに戻っても残る（調べ直しの防止）
+ *
+ * 画像表示（ADR-0005）:
+ * - 人物・背景画像は起動時（開始オーバーレイ表示中）にプリロードする
+ * - 画像が切り替わる場面では、読み込み完了→画像切替→テキスト開始の順を保証する
+ * - 読み込み失敗時はテキストを止めずに進める
  */
 
 const state = {
@@ -46,6 +51,8 @@ const state = {
   visited: {},          // sceneId -> Set(コマンドlabel)
   currentLines: [],     // 現在表示中（または表示予定）のテキスト
   currentSpeaker: null, // 現在の話者ID
+  displayedPortraitSrc: null, // 実際に画面に出ている人物画像
+  displayedSceneSrc: null,    // 実際に画面に出ている背景画像
 };
 
 const el = {
@@ -203,10 +210,101 @@ window.__bgmState = () => ({
   playerVolume: bgm.player.volume,
 });
 
+/* ---- 画像プリロード（ADR-0005） ----
+ * 人物画像が切り替わる前にテキストが流れ始めないよう、
+ * 画像は事前に読み込んでキャッシュし、表示時は完了を待つ。
+ * 読み込み失敗は「待たない」扱いにして、テキストを止めない。 */
+const imageCache = new Map(); // src -> { img, promise, loaded, failed }
+
+function preloadImage(src) {
+  if (!src) return Promise.resolve(false);
+  const cached = imageCache.get(src);
+  if (cached) return cached.promise;
+  const entry = { img: new Image(), loaded: false, failed: false, promise: null };
+  entry.promise = new Promise((resolve) => {
+    entry.img.onload = () => { entry.loaded = true; resolve(true); };
+    entry.img.onerror = () => { entry.failed = true; resolve(false); };
+    entry.img.src = src;
+    // キャッシュ済みで onload より先に完了している場合の保険
+    if (entry.img.complete && entry.img.naturalWidth > 0) {
+      entry.loaded = true;
+      resolve(true);
+    }
+  });
+  imageCache.set(src, entry);
+  return entry.promise;
+}
+
+function imageSettled(src) {
+  const entry = imageCache.get(src);
+  return !!(entry && (entry.loaded || entry.failed));
+}
+
+/* シナリオで使う全画像を先読みする。開始シーンの画像を最優先にし、
+ * 残りは同時読み込み数を絞って開始オーバーレイ表示中に進める。
+ * 初期表示そのものはブロックしない。 */
+function preloadAllImages(data) {
+  const start = data.scenes[data.startScene] || {};
+  const priority = [];
+  if (start.image) priority.push(start.image);
+  const startSpeaker = start.speaker && data.characters
+    ? data.characters[start.speaker] : null;
+  if (startSpeaker && startSpeaker.image) priority.push(startSpeaker.image);
+
+  const rest = [];
+  Object.values(data.characters || {}).forEach((def) => {
+    if (def.image) rest.push(def.image);
+  });
+  Object.values(data.scenes || {}).forEach((scene) => {
+    if (scene.image) rest.push(scene.image);
+  });
+
+  priority.forEach((src) => preloadImage(src));
+  const queue = [...new Set(rest)].filter((src) => !imageCache.has(src));
+  let active = 0;
+  const pump = () => {
+    while (active < 4 && queue.length > 0) {
+      active += 1;
+      preloadImage(queue.shift()).then(() => { active -= 1; pump(); });
+    }
+  };
+  // 開始画面の描画を邪魔しないよう、残りは少し遅らせて始める
+  if (window.requestIdleCallback) {
+    window.requestIdleCallback(pump, { timeout: 1000 });
+  } else {
+    setTimeout(pump, 50);
+  }
+}
+
+// 検証・デバッグ用にプリロード状態を公開する
+window.__imageState = () => ({
+  cached: [...imageCache.keys()],
+  loaded: [...imageCache.entries()]
+    .filter(([, e]) => e.loaded).map(([src]) => src),
+  failed: [...imageCache.entries()]
+    .filter(([, e]) => e.failed).map(([src]) => src),
+  displayedPortraitSrc: state.displayedPortraitSrc,
+  displayedSceneSrc: state.displayedSceneSrc,
+});
+
 /* ---- テキスト表示（タイプライター） ---- */
 const typewriter = { timer: null, full: "", shown: 0 };
+// 画像読み込み待ちで保留中の表示 { seq, applyImages, full }
+let pendingDisplay = null;
+let displaySeq = 0;
 
 function finishTypewriter() {
+  if (pendingDisplay) {
+    // 画像待ちの間でも、クリック／Enterで即座に全文表示できるようにする
+    const pending = pendingDisplay;
+    pendingDisplay = null;
+    displaySeq += 1; // 読み込み完了後の遅延表示を無効化
+    if (pending.applyImages) pending.applyImages();
+    typewriter.full = pending.full;
+    typewriter.shown = pending.full.length;
+    el.text.textContent = pending.full;
+    return true;
+  }
   if (!typewriter.timer) return false;
   clearInterval(typewriter.timer);
   typewriter.timer = null;
@@ -255,7 +353,11 @@ function pushBacklog(head, text) {
 
 /* showLines(lines, opts)
  * opts.log === false でバックログに積まない（ロード復元時など）。
- * opts.head でログの見出し（場所・話者名）を明示できる。 */
+ * opts.head でログの見出し（場所・話者名）を明示できる。
+ * opts.images: このテキストと一緒に切り替わる画像srcの配列。
+ * opts.applyImages: 画像切替の実処理。未読み込み画像がある場合は
+ *   読み込み完了後に applyImages → テキスト開始の順で実行する（ADR-0005）。
+ *   既にキャッシュ済み／画像が変わらない場合は遅延なく即時表示する。 */
 function showLines(lines, opts) {
   const options = opts || {};
   state.currentLines = (lines || []).slice();
@@ -266,22 +368,58 @@ function showLines(lines, opts) {
       : speakerName(state.currentSpeaker);
     pushBacklog(head, full);
   }
-  renderText(full);
+  displaySeq += 1;
+  const seq = displaySeq;
+  pendingDisplay = null;
+  const waiting = [...new Set(options.images || [])]
+    .filter((src) => src && !imageSettled(src));
+  if (waiting.length === 0) {
+    if (options.applyImages) options.applyImages();
+    renderText(full);
+    return;
+  }
+  // 画像が揃うまでは前の画面のまま待ち、テキストは流し始めない
+  pendingDisplay = { seq, applyImages: options.applyImages, full };
+  Promise.all(waiting.map((src) => preloadImage(src))).then(() => {
+    if (!pendingDisplay || pendingDisplay.seq !== seq) return; // 新しい表示に置き換わった
+    pendingDisplay = null;
+    if (options.applyImages) options.applyImages();
+    renderText(full);
+  });
 }
 
-function showPortrait(speakerId) {
+/* 話者ポートレートの切替計画を返す。
+ * { src: 待つべき画像src（変わらない場合はnull）, apply: 実切替 } */
+function portraitPlan(speakerId) {
   state.currentSpeaker = speakerId || null;
   const def = speakerId && state.data.characters
     ? state.data.characters[speakerId]
     : null;
   if (!def || !def.image) {
-    el.portraitBox.hidden = true;
-    return;
+    return {
+      src: null,
+      apply() {
+        el.portraitBox.hidden = true;
+        state.displayedPortraitSrc = null;
+      },
+    };
   }
-  el.portrait.src = def.image;
-  el.portrait.alt = def.name || "";
-  el.portraitName.textContent = def.name || "";
-  el.portraitBox.hidden = false;
+  const unchanged = !el.portraitBox.hidden &&
+    state.displayedPortraitSrc === def.image;
+  return {
+    src: unchanged ? null : def.image,
+    apply() {
+      el.portrait.src = def.image;
+      el.portrait.alt = def.name || "";
+      el.portraitName.textContent = def.name || "";
+      el.portraitBox.hidden = false;
+      state.displayedPortraitSrc = def.image;
+    },
+  };
+}
+
+function showPortrait(speakerId) {
+  portraitPlan(speakerId).apply();
 }
 
 function commandVisible(cmd) {
@@ -370,30 +508,41 @@ function enterScene(sceneId, opts) {
   }
   state.sceneId = sceneId;
   state.selected = 0;
-  el.chapter.textContent = scene.chapter || "";
-  el.place.textContent = scene.place || "";
-  if (scene.theme) {
-    if (scene.theme.sky) {
-      el.sky.style.background =
-        `linear-gradient(${scene.theme.sky[0]}, ${scene.theme.sky[1]})`;
+  const portrait = portraitPlan(
+    options.speaker !== undefined ? options.speaker : scene.speaker);
+  const sceneUnchanged = !!scene.image && !el.sceneImage.hidden &&
+    state.displayedSceneSrc === scene.image;
+  // 章・場所・背景・人物はまとめて切り替え、その後にテキストを流す
+  const applyImages = () => {
+    el.chapter.textContent = scene.chapter || "";
+    el.place.textContent = scene.place || "";
+    if (scene.theme) {
+      if (scene.theme.sky) {
+        el.sky.style.background =
+          `linear-gradient(${scene.theme.sky[0]}, ${scene.theme.sky[1]})`;
+      }
+      if (scene.theme.sea) {
+        el.sea.style.background =
+          `linear-gradient(${scene.theme.sea[0]}, ${scene.theme.sea[1]})`;
+      }
     }
-    if (scene.theme.sea) {
-      el.sea.style.background =
-        `linear-gradient(${scene.theme.sea[0]}, ${scene.theme.sea[1]})`;
+    if (scene.image) {
+      el.sceneImage.src = scene.image;
+      el.sceneImage.hidden = false;
+      state.displayedSceneSrc = scene.image;
+    } else {
+      el.sceneImage.hidden = true;
+      el.sceneImage.removeAttribute("src");
+      state.displayedSceneSrc = null;
     }
-  }
-  if (scene.image) {
-    el.sceneImage.src = scene.image;
-    el.sceneImage.hidden = false;
-  } else {
-    el.sceneImage.hidden = true;
-    el.sceneImage.removeAttribute("src");
-  }
-  showPortrait(options.speaker !== undefined ? options.speaker : scene.speaker);
+    portrait.apply();
+  };
   const lines = options.lines !== undefined ? options.lines : scene.lines;
   showLines(lines, {
     log: options.log,
     head: scene.place || speakerName(state.currentSpeaker),
+    images: [sceneUnchanged ? null : scene.image, portrait.src],
+    applyImages,
   });
   requestBgm(options.bgm !== undefined ? options.bgm : scene.bgm);
   renderMenu();
@@ -425,8 +574,11 @@ function executeCommand(index) {
     });
     return;
   }
-  showPortrait(cmd.speaker);
-  showLines(cmd.lines);
+  const portrait = portraitPlan(cmd.speaker);
+  showLines(cmd.lines, {
+    images: [portrait.src],
+    applyImages: portrait.apply,
+  });
   requestBgm(cmd.bgm);
   renderMenu();
 }
@@ -517,7 +669,8 @@ function openSettings() {
     settings.textSpeed = Number(speed.value);
     saveSettings();
     // 効き目がすぐ分かるよう、現在のテキストを新しい速度で表示し直す
-    renderText(state.currentLines.join("\n"));
+    // （画像読み込み待ちの間は、順序保証のため表示し直さない）
+    if (!pendingDisplay) renderText(state.currentLines.join("\n"));
   });
   speedRow.append(speedLabel, speed);
 
@@ -600,6 +753,7 @@ window.__gameState = () => ({
   textSpeed: settings.textSpeed,
   textShown: el.text.textContent,
   textFull: state.currentLines.join("\n"),
+  pendingImage: !!pendingDisplay,
 });
 
 document.addEventListener("keydown", (ev) => {
@@ -643,6 +797,8 @@ async function boot() {
     ], { log: false });
     return;
   }
+  // 開始オーバーレイ表示中に全画像を先読みし、切替時の待ちをなくす
+  preloadAllImages(state.data);
   enterScene(state.data.startScene);
   el.startButton.focus();
 }
@@ -651,6 +807,10 @@ el.startButton.addEventListener("click", () => {
   bgm.started = true;
   el.overlay.hidden = true;
   playBgm(bgm.desired);
+  // オーバーレイの裏で流れ終わっていた導入文は、開始後に流し直す
+  if (!pendingDisplay && !typewriter.timer && state.currentLines.length > 0) {
+    renderText(state.currentLines.join("\n"));
+  }
 });
 
 boot();

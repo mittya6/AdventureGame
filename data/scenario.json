@@ -74,9 +74,17 @@
     }
   },
   "items": {
+    "aoi_letter": {
+      "desc": "澪が白石葵に宛てた手紙。「帳簿の写しは私が預かっています。神楽島の祭りで渡します。来られなければ、蜜柑島へ」――澪は生きて、移動している。",
+      "name": "澪から白石への手紙"
+    },
     "diary_page": {
       "desc": "拓也の作業日誌から破り取られたページの切れ端。端に「澪に預けた。あとは頼む」と走り書きがある。本文は破れて読めない。",
       "name": "拓也の作業日誌の破れたページ"
+    },
+    "festival_photo": {
+      "desc": "神社の写真展示に貼られていた一枚。祭りの人混みの端に、帽子を目深にかぶった澪の姿が写り込んでいる。撮影は昨日の夕方。",
+      "name": "祭りの写真"
     },
     "letter": {
       "desc": "「娘の澪が帰省中に姿を消しました。警察は家出だと言って取り合ってくれません」――民宿を営む三宅和子からの相談の手紙。",
@@ -99,6 +107,14 @@
     "explore": {
       "name": "島の昼下がり",
       "src": "audio/explore.ogg"
+    },
+    "festival_day": {
+      "name": "祭りへの道",
+      "src": "audio/festival-day.ogg"
+    },
+    "festival_night": {
+      "name": "夜神楽の裏側",
+      "src": "audio/festival-night.ogg"
     },
     "tension": {
       "name": "潮の底",
@@ -160,6 +176,19 @@
       "chapter": "第2章 鉄浜島――錆びたドック",
       "commands": [
         {
+          "goto": "kagura_festival",
+          "label": "いどう：神楽島へ（第3章へ）",
+          "lines": [
+            {
+              "bgm": "ending",
+              "image": "img/scene/sunset.png",
+              "place": "鉄浜島・夕景",
+              "speaker": null,
+              "text": "翌朝、篠原は神楽島行きのフェリーに乗った。"
+            }
+          ]
+        },
+        {
           "goto": "tetsuhama_port",
           "label": "いどう：港へ戻る（自由に歩く）",
           "lines": [
@@ -177,10 +206,47 @@
           "text": "第2章「鉄浜島――錆びたドック」　ここまで。"
         },
         "拓也の死は、ただの事故ではない。澪は帳簿の写しを預かって、身を隠している。",
-        "次は神楽島。秋祭りの人混みの中で、白石記者と合流しよう。",
-        "次章「神楽島――祭りの太鼓」へつづく（未実装）。"
+        "次は神楽島。秋祭りの人混みの中で、白石記者と合流しよう。"
       ],
       "place": "鉄浜島・夕景",
+      "theme": {
+        "sea": [
+          "#3d5a73",
+          "#1c2f42"
+        ],
+        "sky": [
+          "#d97b5a",
+          "#f2c99b"
+        ]
+      }
+    },
+    "chapter3_end": {
+      "bgm": "ending",
+      "chapter": "第3章 神楽島――祭りの太鼓",
+      "commands": [
+        {
+          "goto": "kagura_festival",
+          "label": "いどう：祭りの通りへ戻る（自由に歩く）",
+          "lines": [
+            "祭りの通りへ戻った。もう少し島を歩いてみよう。"
+          ]
+        }
+      ],
+      "image": "img/scene/sunset.png",
+      "lines": [
+        {
+          "bgm": "ending",
+          "image": "img/scene/sunset.png",
+          "place": "神楽島・朝の海",
+          "speaker": null,
+          "text": "翌朝。篠原は蜜柑島行きのフェリーを待っていた。"
+        },
+        "澪は生きている。帳簿の写しを守りながら、島々を移動している。",
+        "第3章「神楽島――祭りの太鼓」　ここまで。",
+        "次は蜜柑島。開発予定地と、藤堂のアリバイを調べよう。",
+        "次章「蜜柑島――干潮の砂州」へつづく（未実装）。"
+      ],
+      "place": "神楽島・朝の海",
       "theme": {
         "sea": [
           "#3d5a73",
@@ -339,6 +405,215 @@
         "sky": [
           "#7fb2d9",
           "#e8f3f8"
+        ]
+      }
+    },
+    "kagura_festival": {
+      "bgm": "festival_day",
+      "chapter": "第3章 神楽島――祭りの太鼓",
+      "commands": [
+        {
+          "label": "はなす：屋台の店主",
+          "lines": [
+            "「刑事さん？　ああ、和子さんの娘さんを探してるって話か」",
+            "焼きそばを焼く店主は、箸を止めて思い出したように言った。",
+            "「昨日の夕方な、帽子を目深にかぶった若い女の子が、神社の写真展示の前でずっと立っとったよ。あんたの言う澪ちゃんに、似とったかもしれん」",
+            "（澪は、この島にいる……！）"
+          ],
+          "setFlag": "heard_sighting"
+        },
+        {
+          "label": "しらべる：祭りの掲示板",
+          "lines": [
+            "「神楽島秋祭り　今夜、神楽殿にて夜神楽奉納」",
+            "掲示板には祭りの案内と、帰省客向けの写真展示の案内が貼ってあった。昨日の祭りの様子を撮った写真が、神社の境内に展示されているという。"
+          ]
+        },
+        {
+          "bgm": "tension",
+          "giveItem": "festival_photo",
+          "hideIfFlag": "found_photo",
+          "label": "しらべる：神社の写真展示",
+          "lines": [
+            "境内のテントに、昨日の祭りの写真がずらりと貼られていた。",
+            "一枚一枚見ていくと、人混みの端で振り返る若い女性が写っていた。帽子を目深にかぶり、顔は半分影になっている。",
+            "（間違いない。澪だ。昨日の夕方、この祭りにいた）",
+            "「祭りの写真」を手に入れた。"
+          ],
+          "requiresFlag": "heard_sighting",
+          "setFlag": "found_photo"
+        },
+        {
+          "expression": "surprised",
+          "label": "はなす：白石葵",
+          "lines": [
+            {
+              "bgm": "festival_day",
+              "expression": "surprised",
+              "image": "img/scene/kagura_festival.png",
+              "place": "神楽島・祭りの通り",
+              "speaker": "aoi",
+              "text": "「……その写真、見せてもらえますか。あ、すみません。地元紙の白石葵です」"
+            },
+            "声をかけてきたのは、カメラを提げた若い女性だった。写真を見るなり、顔色が変わった。",
+            "「澪さんだ。やっぱり、神楽島に来てたんですね」",
+            "「私、澪さんと連絡を取り合ってたんです。手紙も、預かってます」"
+          ],
+          "requiresItem": "festival_photo",
+          "setFlag": "met_aoi",
+          "speaker": "aoi"
+        },
+        {
+          "giveItem": "aoi_letter",
+          "hideIfFlag": "read_aoi_letter",
+          "label": "しらべる：澪からの手紙",
+          "lines": [
+            {
+              "bgm": "festival_day",
+              "expression": "normal",
+              "image": "img/scene/kagura_festival.png",
+              "place": "神楽島・祭りの通り",
+              "speaker": "aoi",
+              "text": "白石は封筒を差し出した。「澪さんから、私宛てに届いた手紙です」"
+            },
+            {
+              "speaker": null,
+              "text": "手紙には、こう書かれていた。"
+            },
+            "「白石さんへ。拓也くんから預かった帳簿の写しは、私が持っています。神楽島の祭りで渡します。もし来られなければ、蜜柑島へ向かいます」",
+            "「母には、心配をかけています。でも、もう少しだけ待ってください」",
+            {
+              "expression": "normal",
+              "speaker": "aoi",
+              "text": "「澪さんは生きてます。帳簿の写しを守りながら、島々を移動してるんです」"
+            },
+            "「澪から白石への手紙」を手に入れた。"
+          ],
+          "requiresFlag": "met_aoi",
+          "setFlag": "read_aoi_letter"
+        },
+        {
+          "expression": "normal",
+          "goto": "kagura_shrine",
+          "label": "はなす：白石葵（手紙について）",
+          "lines": [
+            {
+              "bgm": "festival_day",
+              "expression": "normal",
+              "image": "img/scene/kagura_festival.png",
+              "place": "神楽島・祭りの通り",
+              "speaker": "aoi",
+              "text": "「今夜の夜神楽が、澪さんとの約束の場所です。神楽殿の裏で待つことになってます」"
+            },
+            "「帳簿の写しには、補助金の二重計上の証拠が残ってるはずです。それが公になれば、藤堂専務は逃げられません」",
+            "日が傾き、祭りの通りにも提灯の明かりが灯り始めた。"
+          ],
+          "requiresItem": "aoi_letter",
+          "speaker": "aoi"
+        }
+      ],
+      "image": "img/scene/kagura_festival.png",
+      "lines": [
+        {
+          "bgm": "festival_day",
+          "image": "img/scene/kagura_festival.png",
+          "place": "神楽島・祭りの通り",
+          "speaker": null,
+          "text": "神楽島。秋祭りの日で、通りには屋台が並び、遠くで太鼓の音がしていた。"
+        },
+        "帰省客と島の人々で賑わう人混み。地元紙の白石記者は、この祭りに来ているはずだ。"
+      ],
+      "place": "神楽島・祭りの通り",
+      "theme": {
+        "sea": [
+          "#7a5a44",
+          "#3d2f28"
+        ],
+        "sky": [
+          "#e8b07a",
+          "#f6ddba"
+        ]
+      }
+    },
+    "kagura_shrine": {
+      "bgm": "festival_night",
+      "chapter": "第3章 神楽島――祭りの太鼓",
+      "commands": [
+        {
+          "expression": "normal",
+          "label": "はなす：白石葵",
+          "lines": [
+            "「澪さんは、拓也さんから帳簿の写しを預かった直後に、拓也さんが亡くなったと知って、身を隠したんです」",
+            "「フェリーに乗ったことにしたのも、追っ手の目を逸らすため。半券の日付がずれてたのは、その工作の綻びですね」",
+            "神楽殿から、太鼓と笛の音が響いてきた。"
+          ],
+          "setFlag": "waited_aoi",
+          "speaker": "aoi"
+        },
+        {
+          "label": "しらべる：神楽殿の裏",
+          "lines": [
+            "約束の時間になっても、澪は現れなかった。",
+            "神楽殿の裏へ回ると、石灯籠の陰に真新しい足跡と、折り畳まれた祭りの案内が落ちていた。",
+            "案内の端には、走り書きがあった。「見張られてる。蜜柑島へ」",
+            "（澪は来ていた。だが、誰かに気づかれて、引き返したんだ）"
+          ],
+          "requiresFlag": "waited_aoi",
+          "setFlag": "found_trace"
+        },
+        {
+          "expression": "surprised",
+          "goto": "chapter3_end",
+          "label": "はなす：白石葵（澪の足取り）",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "expression": "surprised",
+              "image": "img/scene/kagura_shrine.png",
+              "place": "神楽島・神社",
+              "speaker": "aoi",
+              "text": "「見張られてる……。藤堂側の人間が、この祭りにも来てるんですね」"
+            },
+            "「蜜柑島には、開発予定地があります。明日、藤堂専務が土地取引の立ち会いに来るという話も」",
+            "「篠原さん。澪さんを追うなら、蜜柑島です」"
+          ],
+          "requiresFlag": "found_trace",
+          "speaker": "aoi"
+        },
+        {
+          "goto": "kagura_festival",
+          "label": "いどう：祭りの通りへ戻る",
+          "lines": [
+            {
+              "bgm": "festival_night",
+              "image": "img/scene/kagura_shrine.png",
+              "place": "神楽島・神社",
+              "speaker": null,
+              "text": "石段を下りて、祭りの通りへ戻った。"
+            }
+          ]
+        }
+      ],
+      "image": "img/scene/kagura_shrine.png",
+      "lines": [
+        {
+          "bgm": "festival_night",
+          "image": "img/scene/kagura_shrine.png",
+          "place": "神楽島・神社",
+          "speaker": null,
+          "text": "夜。神社の境内では、提灯に照らされた神楽殿で夜神楽が始まろうとしていた。"
+        },
+        "太鼓の音が、腹の底に響く。澪は、この人混みのどこかにいるはずだった。"
+      ],
+      "place": "神楽島・神社",
+      "theme": {
+        "sea": [
+          "#1d2c47",
+          "#0e1626"
+        ],
+        "sky": [
+          "#27355c",
+          "#4a5a86"
         ]
       }
     },

@@ -64,3 +64,27 @@ small modest Japanese worker's apartment room interior, low table, futon folded 
 ```
 
 - 生成時 1344 × 756 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+
+## 8. img/scene/kagura_festival.png — 神楽島・祭りの通り（第3章、2026-12-15生成）
+
+Antigravityクォータ枯渇中のためClaudeの画像生成で、既存風景画
+（minshuku.png）を画風参照として生成。
+
+```
+Generate a new wide 16:9 landscape background image in the same painterly semi-realistic illustration style as the reference image, like 1980s Japanese adventure game background art, muted colors: a small Japanese island town street during an autumn festival in late afternoon, festival food stalls (yatai) lining a sloping street, paper lanterns and festival banners strung overhead, a stone stairway leading up to a small Shinto shrine in the distance, glimpse of the Seto Inland Sea beyond rooftops, warm nostalgic light. No people, no text, no letters, no signs with writing, no watermark.
+```
+
+- 生成時 2048 × 1152 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+- 目視確認：人物なし、読める文字なし、屋台・提灯・石段・海が見える
+
+## 9. img/scene/kagura_shrine.png — 神楽島・神社（夜神楽）（第3章、2026-12-15生成）
+
+Antigravityクォータ枯渇中のためClaudeの画像生成で、既存風景画
+（sunset.png）を画風参照として生成。
+
+```
+Generate a new wide 16:9 landscape background image in the same painterly semi-realistic illustration style as the reference image, like 1980s Japanese adventure game background art, muted colors: a small Japanese island Shinto shrine at night during an autumn kagura festival, an outdoor kagura dance stage (kagura-den) warmly lit by paper lanterns, a large taiko drum on the stage, stone lanterns and an old camphor tree, dark blue night sky, the Seto Inland Sea faintly visible beyond the shrine grounds, quiet suspenseful mood. No people, no text, no letters, no signs with writing, no watermark.
+```
+
+- 生成時 2048 × 1152 px、表示用に 1008 × 567 px へリサイズ・減色圧縮
+- 目視確認：人物なし、読める文字なし、神楽殿・太鼓・提灯・夜の海が見える

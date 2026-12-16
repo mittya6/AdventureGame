@@ -111,14 +111,14 @@ async function main() {
   check("操作ガイドが明るい", rgb[0] + rgb[1] + rgb[2] > 0x71 + 0x83 + 0x9a,
     hintColor);
 
-  // 3. コマンド4つが2列×2段で均等幅
+  // 3. コマンド5つ（旅情コマンド追加、ADR-0029）が2列で均等幅・最後は全幅
   const boxes = await page.evaluate(() =>
     [...document.querySelectorAll("#command-menu button")].map((b) => {
       const r = b.getBoundingClientRect();
       return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
     }));
-  check("コマンド4つ=2列×2段・均等幅",
-    boxes.length === 4 &&
+  check("コマンド5つ=2列・均等幅・最後は全幅",
+    boxes.length === 5 &&
     boxes[0].y === boxes[1].y && boxes[2].y === boxes[3].y &&
     boxes[0].y !== boxes[2].y &&
     Math.abs(boxes[0].w - boxes[1].w) <= 1 &&
@@ -285,7 +285,7 @@ async function main() {
     return {
       scrollW: document.documentElement.scrollWidth,
       innerW: window.innerWidth,
-      twoCol: btns.length === 4 &&
+      twoCol: btns.length === 5 &&
         Math.round(btns[0].y) === Math.round(btns[1].y) &&
         Math.round(btns[2].y) === Math.round(btns[3].y),
     };

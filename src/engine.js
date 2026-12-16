@@ -40,7 +40,8 @@
  *
  * システム機能（ADR-0004）:
  * - バックログ: 表示したテキストと選んだコマンドを順に記録し「ログ」で一覧表示
- * - セーブ／ロード: 進行状態を localStorage（1スロット）に保存・復元
+ * - セーブ／ロード: 進行状態を localStorage＋IndexedDB（1スロット）に
+ *   二重保存・復元（ADR-0028。PLiCyのクラウドセーブはIndexedDBのみ対象）
  * - 設定: BGM音量とテキスト表示速度（タイプライター）。どちらも実際に効く
  * - 既読マーク: 一度選んだコマンドに✓と色変化。シーンごとに保持し、
  *   同じシーンに戻っても残る（調べ直しの防止）
@@ -83,6 +84,9 @@ const state = {
   currentExpression: null, // 現在の表情名
   displayedPortraitSrc: null, // 実際に画面に出ている人物画像
   displayedSceneSrc: null,    // 実際に画面に出ている背景画像
+  visitedScenes: new Set(),   // 訪れたシーン（地図の既訪表示用）
+  mood: null,                 // 現在の時間帯・天気（背景演出）
+  ambience: null,             // 現在の環境音ID
 };
 
 const el = {
@@ -107,7 +111,92 @@ const el = {
   panelTitle: document.getElementById("panel-title"),
   panelBody: document.getElementById("panel-body"),
   panelClose: document.getElementById("panel-close"),
+  sceneFx: document.getElementById("scene-fx"),
+  sceneView: document.getElementById("scene-view"),
+  mapToast: document.getElementById("map-toast"),
 };
+
+/* ---- 保存（localStorage＋IndexedDB二重書き、ADR-0028） ----
+ * PLiCyのクラウドセーブはIndexedDBをコピーし、localStorageは対象外。
+ * そのためセーブ・設定・音量は両方に書き、起動時に新しい方を採用する。
+ * IndexedDBが使えない環境（ブロック・プライベートモード等）でも
+ * localStorageだけで従来どおり動く。IDB_NAMEは絶対に変えないこと
+ * （変えると既存セーブが孤児になる）。 */
+const IDB_NAME = "setouchi-miotsukushi";
+const IDB_STORE = "kv";
+let idbPromise = null;
+
+function openIdb() {
+  if (idbPromise) return idbPromise;
+  idbPromise = new Promise((resolve) => {
+    // 開けないまま固まってもゲームを止めないよう、3秒で諦める
+    const timer = setTimeout(() => resolve(null), 3000);
+    const done = (db) => { clearTimeout(timer); resolve(db); };
+    try {
+      if (!window.indexedDB) { done(null); return; }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => done(req.result);
+      req.onerror = () => done(null);
+      req.onblocked = () => done(null);
+    } catch (err) { done(null); }
+  });
+  return idbPromise;
+}
+
+function idbGet(key) {
+  return openIdb().then((db) => {
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const req = db.transaction(IDB_STORE, "readonly")
+          .objectStore(IDB_STORE).get(key);
+        req.onsuccess = () =>
+          resolve(typeof req.result === "string" ? req.result : null);
+        req.onerror = () => resolve(null);
+      } catch (err) { resolve(null); }
+    });
+  }).catch(() => null);
+}
+
+function idbSet(key, value) {
+  // fire-and-forget。失敗してもゲームは止めない
+  openIdb().then((db) => {
+    if (!db) return;
+    try {
+      db.transaction(IDB_STORE, "readwrite")
+        .objectStore(IDB_STORE).put(value, key);
+    } catch (err) { /* 保存できなくても続ける */ }
+  }).catch(() => { /* 同上 */ });
+}
+
+// localStorageへ同期書き込み（戻り値はその成否）＋IndexedDBへ非同期書き込み
+function storageSet(key, value) {
+  let ok = true;
+  try {
+    localStorage.setItem(key, value);
+  } catch (err) { ok = false; }
+  idbSet(key, value);
+  return ok;
+}
+
+function storageGetLocal(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (err) { return null; }
+}
+
+// 保存JSONのsavedAt（ms）。読めなければ0
+function savedAtMs(raw) {
+  try {
+    const t = Date.parse(JSON.parse(raw).savedAt);
+    return Number.isFinite(t) ? t : 0;
+  } catch (err) { return 0; }
+}
 
 /* ---- 設定（テキスト表示速度） ---- */
 const SETTINGS_KEY = "setouchi-miotsukushi-settings";
@@ -127,16 +216,16 @@ try {
 } catch (err) { /* 保存が壊れていても既定値で進む */ }
 
 function saveSettings() {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch (err) { /* 保存できなくても続ける */ }
+  // savedAtは起動時にlocalStorage／IndexedDBの新しい方を選ぶためのもの
+  storageSet(SETTINGS_KEY, JSON.stringify(
+    { ...settings, savedAt: new Date().toISOString() }));
 }
 
 /* ---- 音楽（BGM） ----
  * 曲の対応は data/scenario.json の music（ID→{name, src}）。
  * シーン／コマンドの bgm で切り替え、同じ曲なら再生し直さない。
  * ブラウザ制約のため、開始オーバーレイのクリック後に再生を始める。
- * 音量・ミュートは localStorage に保存する。 */
+ * 音量・ミュートは localStorage＋IndexedDB に保存する（ADR-0028）。 */
 const AUDIO_KEY = "setouchi-miotsukushi-audio";
 const bgm = {
   player: new Audio(),
@@ -156,10 +245,10 @@ try {
 } catch (err) { /* 保存が壊れていても既定値で進む */ }
 
 function saveAudioSettings() {
-  try {
-    localStorage.setItem(AUDIO_KEY,
-      JSON.stringify({ volume: bgm.volume, muted: bgm.muted }));
-  } catch (err) { /* 保存できなくても再生は続ける */ }
+  storageSet(AUDIO_KEY, JSON.stringify({
+    volume: bgm.volume, muted: bgm.muted,
+    savedAt: new Date().toISOString(),
+  }));
 }
 
 function paintVolumeSlider(slider) {
@@ -168,9 +257,48 @@ function paintVolumeSlider(slider) {
   slider.style.setProperty("--vol", `${Math.round(bgm.volume * 100)}%`);
 }
 
+/* 環境音（波・祭り・室内など）と効果音。音量・ミュートはBGMと連動し、
+ * 環境音はBGMの下に薄く敷く（BGM音量の35%）。 */
+const ambience = { player: new Audio(), current: null, desired: null };
+ambience.player.loop = true;
+ambience.player.preload = "auto";
+
+function ambienceVolume() {
+  return bgm.muted ? 0 : bgm.volume * 0.35;
+}
+
+function playAmbience(id) {
+  if (!id || id === ambience.current) return;
+  const def = state.data && state.data.ambience && state.data.ambience[id];
+  if (!def || !def.src) return;
+  ambience.current = id;
+  state.ambience = id;
+  ambience.player.src = def.src;
+  ambience.player.volume = ambienceVolume();
+  const p = ambience.player.play();
+  if (p && p.catch) p.catch(() => { /* 次の操作で再試行 */ });
+}
+
+function requestAmbience(id) {
+  if (!id) return;
+  ambience.desired = id;
+  if (bgm.started) playAmbience(id);
+}
+
+function playSe(id) {
+  if (!id || !bgm.started || bgm.muted) return;
+  const def = state.data && state.data.se && state.data.se[id];
+  if (!def || !def.src) return;
+  const player = new Audio(def.src);
+  player.volume = Math.min(1, bgm.volume * 0.9);
+  const p = player.play();
+  if (p && p.catch) p.catch(() => { /* 鳴らなくても進める */ });
+}
+
 function applyVolume() {
   clearInterval(bgm.fadeTimer); // 進行中のフェードに上書きされないように
   bgm.player.volume = bgm.muted ? 0 : bgm.volume;
+  ambience.player.volume = ambienceVolume();
   el.muteButton.textContent = bgm.muted ? "✕" : "♪";
   el.muteButton.classList.toggle("muted", bgm.muted);
   paintVolumeSlider(el.volumeSlider);
@@ -240,6 +368,11 @@ window.__bgmState = () => ({
   muted: bgm.muted,
   volume: bgm.volume,
   playerVolume: bgm.player.volume,
+  ambience: ambience.current,
+  ambienceDesired: ambience.desired,
+  ambienceSrc: ambience.player.currentSrc || ambience.player.src,
+  ambiencePaused: ambience.player.paused,
+  ambienceVolume: ambience.player.volume,
 });
 
 /* ---- 画像プリロード（ADR-0005） ----
@@ -364,7 +497,7 @@ function collectStages(lines) {
   (lines || []).forEach((entry) => {
     const text = lineText(entry);
     if (entry && typeof entry === "object" &&
-        ["image", "place", "speaker", "expression", "bgm"]
+        ["image", "place", "speaker", "expression", "bgm", "mood", "ambience", "se"]
           .some((key) => entry[key] !== undefined)) {
       stages.push({ offset, entry });
     }
@@ -376,6 +509,20 @@ function collectStages(lines) {
 /* 現在ページまでに到達した最新の演出指定を適用する。
  * 背景・場所・人物・BGMを、テキストが流れ始める前に切り替える（ADR-0005）。
  * 画像はプリロード済み（showLines が読み込み完了を待つ）なので即時切替でよい。 */
+/* 背景演出: 時間帯の色味＋霧／雨のエフェクトを #scene-fx に重ねる。
+ * 背景画像自体のゆっくりズームはCSS（Ken Burns）。人物表示には触れない。 */
+function applyMood(mood) {
+  if (!mood) return;
+  state.mood = mood;
+  el.sceneFx.className = "";
+  el.sceneFx.classList.add(`fx-time-${mood.time || "day"}`);
+  if (mood.weather && mood.weather !== "clear") {
+    el.sceneFx.classList.add(`fx-weather-${mood.weather}`);
+  }
+  el.sceneView.dataset.time = mood.time || "day";
+  el.sceneView.dataset.weather = mood.weather || "clear";
+}
+
 function applyStagesForPage(pageStart) {
   let latest = null;
   paging.stages.forEach((stage) => {
@@ -399,6 +546,8 @@ function applyStagesForPage(pageStart) {
     portraitPlan(entry.speaker, entry.expression).apply();
   }
   if (entry.bgm !== undefined) requestBgm(entry.bgm);
+  if (entry.mood !== undefined) applyMood(entry.mood);
+  if (entry.ambience !== undefined) requestAmbience(entry.ambience);
 }
 // 画像読み込み待ちで保留中の表示 { seq, applyImages, full, pageIndex }
 let pendingDisplay = null;
@@ -723,20 +872,214 @@ function markVisited(cmd) {
 
 function itemsCommand() {
   return {
-    label: "もちもの",
+    label: "もちもの・てちょう（証拠・人物・推理）",
     system: true, // 既読マーク・ログ対象外のシステムコマンド
-    action() {
-      if (state.items.length === 0) {
-        showLines(["持ち物はない。"], { log: false });
-        return;
-      }
-      const lines = state.items.map((id) => {
-        const def = state.data.items[id] || { name: id, desc: "" };
-        return `${def.desc}`;
-      });
-      showLines(lines, { log: false });
-    },
+    action() { openNotebook("evidence"); },
   };
+}
+
+/* ---- 手帳（証拠品・人物メモ・章末の推理） ----
+ * 証拠品は items（chapter/foundIn付き）、人物メモは people
+ * （フラグ・証拠で増える）、推理は deductions（章末シーン到達で解禁）。
+ * 誤答は篠原の独白で突っ込み、正答はフラグに記録する（結末は変えない）。 */
+function deductionUnlocked(ded) {
+  return state.visitedScenes.has(ded.unlockScene) ||
+    state.sceneId === ded.unlockScene;
+}
+
+function notebookTabs(active) {
+  const tabs = document.createElement("div");
+  tabs.className = "notebook-tabs";
+  [["evidence", "証拠品"], ["people", "人物メモ"], ["deduction", "推理"]]
+    .forEach(([key, label]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      if (key === active) btn.classList.add("active");
+      btn.addEventListener("click", () => openNotebook(key));
+      tabs.appendChild(btn);
+    });
+  return tabs;
+}
+
+function openNotebook(tab) {
+  const active = tab || "evidence";
+  openPanel("篠原の手帳");
+  el.panelBody.appendChild(notebookTabs(active));
+  const body = document.createElement("div");
+  body.className = "notebook-body";
+  el.panelBody.appendChild(body);
+
+  if (active === "evidence") {
+    if (state.items.length === 0) {
+      body.innerHTML = "<p class=\"backlog-empty\">まだ証拠品はない。聞き込みと調べ物で集まっていく。</p>";
+      return;
+    }
+    state.items.forEach((id) => {
+      const def = state.data.items[id] || { name: id, desc: "" };
+      const div = document.createElement("div");
+      div.className = "evidence-entry";
+      const head = document.createElement("p");
+      head.className = "evidence-head";
+      head.textContent = `◆ ${def.name}` +
+        (def.chapter ? `　（${def.chapter}${def.foundIn ? "・" + def.foundIn : ""}）` : "");
+      const desc = document.createElement("p");
+      desc.textContent = def.desc || "";
+      div.append(head, desc);
+      body.appendChild(div);
+    });
+    return;
+  }
+
+  if (active === "people") {
+    const people = state.data.people || {};
+    Object.entries(people).forEach(([id, def]) => {
+      const notes = (def.notes || []).filter((n) =>
+        (!n.flag || state.flags.has(n.flag)) &&
+        (!n.item || state.items.includes(n.item)));
+      if (notes.length === 0) return;
+      const div = document.createElement("div");
+      div.className = "evidence-entry";
+      const head = document.createElement("p");
+      head.className = "evidence-head";
+      head.textContent = `◆ ${speakerName(id)}`;
+      const role = document.createElement("p");
+      role.className = "people-role";
+      role.textContent = def.role || "";
+      div.append(head, role);
+      notes.forEach((n) => {
+        const p = document.createElement("p");
+        p.className = "people-note";
+        p.textContent = `・${n.text}`;
+        div.appendChild(p);
+      });
+      body.appendChild(div);
+    });
+    if (!body.children.length) {
+      body.innerHTML = "<p class=\"backlog-empty\">まだ人物メモはない。</p>";
+    }
+    return;
+  }
+
+  // 推理タブ
+  const deds = (state.data.deductions || []).filter(deductionUnlocked);
+  if (deds.length === 0) {
+    body.innerHTML = "<p class=\"backlog-empty\">章の終わりに、ここで推理を整理できる。</p>";
+    return;
+  }
+  deds.forEach((ded) => {
+    const div = document.createElement("div");
+    div.className = "deduction-entry";
+    const head = document.createElement("p");
+    head.className = "evidence-head";
+    const solved = state.flags.has(ded.id);
+    head.textContent = `【${ded.chapter}の推理】${ded.question}` +
+      (solved ? "　✓" : "");
+    div.appendChild(head);
+    const reply = document.createElement("p");
+    reply.className = "deduction-reply";
+    ded.choices.forEach((choice) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "deduction-choice";
+      btn.textContent = choice.label;
+      btn.addEventListener("click", () => {
+        reply.textContent = choice.reply || "";
+        if (choice.correct) {
+          state.flags.add(ded.id);
+          head.textContent = `【${ded.chapter}の推理】${ded.question}　✓`;
+          playSe("page");
+        }
+      });
+      div.appendChild(btn);
+    });
+    div.appendChild(reply);
+    body.appendChild(div);
+  });
+}
+
+/* ---- 地図（島々と現在地。移動コマンドと連動） ---- */
+function currentIsland() {
+  const map = state.data && state.data.map;
+  return map && map.sceneIsland ? map.sceneIsland[state.sceneId] : null;
+}
+
+function mapSvg() {
+  const map = state.data.map;
+  const byId = Object.fromEntries(map.islands.map((i) => [i.id, i]));
+  const here = currentIsland();
+  const routes = (map.routes || []).map(([a, b]) => {
+    const A = byId[a]; const B = byId[b];
+    if (!A || !B) return "";
+    return `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="map-route"/>`;
+  }).join("");
+  const islands = map.islands.map((isle) => {
+    const visited = [...state.visitedScenes].some(
+      (sid) => map.sceneIsland[sid] === isle.id);
+    const cls = ["map-island",
+      isle.id === here ? "current" : "",
+      visited ? "visited" : ""].join(" ");
+    return `<g class="${cls}">
+      <ellipse cx="${isle.x}" cy="${isle.y}" rx="13" ry="8"/>
+      <text x="${isle.x}" y="${isle.y + 1.5}">${isle.name}</text>
+      ${isle.id === here ? `<circle cx="${isle.x}" cy="${isle.y - 9}" r="2.2" class="map-pin"/>` : ""}
+    </g>`;
+  }).join("");
+  return `<svg viewBox="0 0 100 100" class="map-svg" role="img"
+    aria-label="瀬戸内の島々の地図">${routes}${islands}</svg>`;
+}
+
+function openMap() {
+  openPanel("島々の地図");
+  const wrap = document.createElement("div");
+  wrap.innerHTML = mapSvg();
+  el.panelBody.appendChild(wrap);
+  const map = state.data.map;
+  const here = (map.islands || []).find((i) => i.id === currentIsland());
+  const scene = state.data.scenes[state.sceneId];
+  const note = document.createElement("p");
+  note.className = "map-note";
+  note.textContent = here
+    ? `現在地：${here.name}（${(scene && scene.place) || ""}）。${here.note || ""}`
+    : `現在地：${(scene && scene.place) || ""}`;
+  el.panelBody.appendChild(note);
+  // 地図から移動：今選べる「いどう」コマンドをそのまま実行できる
+  const moves = state.visibleCommands
+    .map((cmd, i) => ({ cmd, i }))
+    .filter(({ cmd }) => cmd.goto);
+  if (moves.length && !messageInProgress()) {
+    const head = document.createElement("p");
+    head.className = "evidence-head";
+    head.textContent = "地図から移動する";
+    el.panelBody.appendChild(head);
+    moves.forEach(({ cmd, i }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "deduction-choice map-move";
+      btn.textContent = cmd.label;
+      btn.addEventListener("click", () => { closePanel(); executeCommand(i); });
+      el.panelBody.appendChild(btn);
+    });
+  } else if (moves.length) {
+    const p = document.createElement("p");
+    p.className = "map-note";
+    p.textContent = "文章を読み終えたら、地図から移動できる。";
+    el.panelBody.appendChild(p);
+  }
+}
+
+/* 島を移ったとき、情景の隅に小さな地図を一瞬出す（操作は邪魔しない） */
+let mapToastTimer = null;
+function showMapToast() {
+  if (!state.data || !state.data.map) return;
+  el.mapToast.innerHTML = mapSvg();
+  el.mapToast.hidden = false;
+  el.mapToast.classList.add("show");
+  clearTimeout(mapToastTimer);
+  mapToastTimer = setTimeout(() => {
+    el.mapToast.classList.remove("show");
+    el.mapToast.hidden = true;
+  }, 2600);
 }
 
 function renderMenu() {
@@ -793,8 +1136,16 @@ function enterScene(sceneId, opts) {
     showLines([`（シーン「${sceneId}」が見つからない）`], { log: false });
     return;
   }
+  const prevIsland = currentIsland();
   state.sceneId = sceneId;
   state.selected = 0;
+  state.visitedScenes.add(sceneId);
+  if (scene.mood) applyMood(scene.mood);
+  if (scene.ambience) requestAmbience(scene.ambience);
+  if (scene.se) playSe(scene.se);
+  if (prevIsland && currentIsland() && prevIsland !== currentIsland()) {
+    showMapToast();
+  }
   const portrait = portraitPlan(
     options.speaker !== undefined ? options.speaker : scene.speaker,
     options.expression !== undefined ? options.expression : scene.expression);
@@ -860,6 +1211,7 @@ function executeCommand(index) {
     state.flags = new Set();
     state.items = [];
     state.visited = {};
+    state.visitedScenes = new Set();
     state.backlog = [];
     state.selected = 0;
     enterScene(state.data.startScene);
@@ -867,15 +1219,24 @@ function executeCommand(index) {
   }
   markVisited(cmd);
   pushBacklog("", `▶ ${cmd.label}`);
+  if (cmd.se) playSe(cmd.se);
+  // 聞き込み順で変わる一言（分岐）: 先に得た情報があると反応が増える
+  const extra = cmd.extraLinesIfFlag &&
+    state.flags.has(cmd.extraLinesIfFlag.flag)
+    ? cmd.extraLinesIfFlag.lines : [];
+  const cmdLines = [...(cmd.lines || []), ...extra];
   if (cmd.setFlag) state.flags.add(cmd.setFlag);
   if (cmd.giveItem && !state.items.includes(cmd.giveItem)) {
     state.items.push(cmd.giveItem);
+    playSe("page"); // 証拠品入手
+    showSystemMessage(
+      `手帳に記録した：${(state.data.items[cmd.giveItem] || {}).name || cmd.giveItem}`);
   }
   if (cmd.goto) {
     const next = state.data.scenes[cmd.goto];
     // 移動コマンド自体のテキストがある場合は、移動先の導入文の前に差し込む
-    const lines = cmd.lines && cmd.lines.length && next
-      ? [...cmd.lines, "", ...(next.lines || [])]
+    const lines = cmdLines.length && next
+      ? [...cmdLines, "", ...(next.lines || [])]
       : undefined;
     enterScene(cmd.goto, {
       lines,
@@ -885,7 +1246,7 @@ function executeCommand(index) {
     return;
   }
   const portrait = portraitPlan(cmd.speaker, cmd.expression);
-  showLines(cmd.lines, {
+  showLines(cmdLines, {
     images: [portrait.src],
     applyImages: portrait.apply,
   });
@@ -992,7 +1353,7 @@ function openSettings() {
   paintVolumeSlider(volume);
 }
 
-/* ---- セーブ／ロード（1スロット、localStorage） ---- */
+/* ---- セーブ／ロード（1スロット、localStorage＋IndexedDB） ---- */
 const SAVE_KEY = "setouchi-miotsukushi-save";
 
 function saveGame() {
@@ -1014,20 +1375,32 @@ function saveGame() {
     currentExpression: state.currentExpression,
     pageIndex: paging.index,
     bgm: bgm.desired,
+    visitedScenes: [...state.visitedScenes],
+    ambience: ambience.desired,
   };
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  if (storageSet(SAVE_KEY, JSON.stringify(data))) {
     const scene = state.data.scenes[state.sceneId];
     showSystemMessage(`セーブした（${(scene && scene.place) || state.sceneId}）`);
-  } catch (err) {
+  } else {
     showSystemMessage("セーブできなかった");
   }
 }
 
-function loadGame() {
+async function loadGame() {
+  // localStorageとIndexedDBの両方を見て、savedAtが新しい方を使う。
+  // PLiCyのクラウドセーブ復元直後（localStorageが空・古い）でも読める
+  const localRaw = storageGetLocal(SAVE_KEY);
+  const idbRaw = await idbGet(SAVE_KEY);
+  let raw = localRaw;
+  if (idbRaw && (!localRaw || savedAtMs(idbRaw) > savedAtMs(localRaw))) {
+    raw = idbRaw;
+    try { localStorage.setItem(SAVE_KEY, idbRaw); } catch (err) { /* 続ける */ }
+  } else if (localRaw && localRaw !== idbRaw) {
+    idbSet(SAVE_KEY, localRaw); // 新しいlocalStorage側をIndexedDBへ同期
+  }
   let data = null;
   try {
-    data = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+    data = JSON.parse(raw || "null");
   } catch (err) { data = null; }
   if (!data || !data.sceneId || !state.data.scenes[data.sceneId]) {
     showSystemMessage("セーブデータがない");
@@ -1040,6 +1413,8 @@ function loadGame() {
   Object.entries(data.visited || {}).forEach(([sceneId, labels]) => {
     state.visited[sceneId] = new Set(labels);
   });
+  // 旧セーブには無いので、その場合は現在シーンだけ既訪にする
+  state.visitedScenes = new Set(data.visitedScenes || [data.sceneId]);
   enterScene(data.sceneId, {
     lines: data.currentLines || [],
     speaker: data.currentSpeaker || null,
@@ -1051,6 +1426,55 @@ function loadGame() {
   showSystemMessage("ロードした");
 }
 
+/* 起動時の同期（ADR-0028）:
+ * - IndexedDBにだけある／IndexedDBの方が新しい値は採用して
+ *   localStorageへも写す（PLiCyクラウドセーブ復元・別端末想定）
+ * - localStorageにだけある／そちらの方が新しい値はIndexedDBへ写す
+ *   （旧バージョンのセーブ・設定の移行。localStorageは消さない）
+ * - 設定・音量はsavedAtなしの旧データ同士ならIndexedDBを優先する */
+async function hydrateStorage() {
+  const [idbSettings, idbAudio, idbSave] = await Promise.all([
+    idbGet(SETTINGS_KEY), idbGet(AUDIO_KEY), idbGet(SAVE_KEY),
+  ]);
+
+  const localSettings = storageGetLocal(SETTINGS_KEY);
+  if (idbSettings && (!localSettings ||
+      savedAtMs(idbSettings) >= savedAtMs(localSettings))) {
+    try {
+      const saved = JSON.parse(idbSettings);
+      if (TEXT_SPEEDS.some((s) => s.value === saved.textSpeed)) {
+        settings.textSpeed = saved.textSpeed;
+      }
+      localStorage.setItem(SETTINGS_KEY, idbSettings);
+    } catch (err) { /* 壊れていれば既定値・localStorage側で進む */ }
+  } else if (localSettings && localSettings !== idbSettings) {
+    idbSet(SETTINGS_KEY, localSettings);
+  }
+
+  const localAudio = storageGetLocal(AUDIO_KEY);
+  if (idbAudio && (!localAudio ||
+      savedAtMs(idbAudio) >= savedAtMs(localAudio))) {
+    try {
+      const saved = JSON.parse(idbAudio);
+      if (typeof saved.volume === "number") bgm.volume = saved.volume;
+      if (typeof saved.muted === "boolean") bgm.muted = saved.muted;
+      localStorage.setItem(AUDIO_KEY, idbAudio);
+      applyVolume();
+    } catch (err) { /* 壊れていれば既定値・localStorage側で進む */ }
+  } else if (localAudio && localAudio !== idbAudio) {
+    idbSet(AUDIO_KEY, localAudio);
+  }
+
+  const localSave = storageGetLocal(SAVE_KEY);
+  if (idbSave && (!localSave || savedAtMs(idbSave) > savedAtMs(localSave))) {
+    try { localStorage.setItem(SAVE_KEY, idbSave); } catch (err) { /* 続ける */ }
+  } else if (localSave && localSave !== idbSave) {
+    idbSet(SAVE_KEY, localSave);
+  }
+}
+
+document.getElementById("notebook-button").addEventListener("click", () => openNotebook("evidence"));
+document.getElementById("map-button").addEventListener("click", openMap);
 document.getElementById("backlog-button").addEventListener("click", openBacklog);
 document.getElementById("save-button").addEventListener("click", saveGame);
 document.getElementById("load-button").addEventListener("click", loadGame);
@@ -1078,6 +1502,21 @@ window.__gameState = () => ({
   messageInProgress: messageInProgress(),
   commandsEnabled: !messageInProgress(),
   selected: state.selected,
+  visitedScenes: [...state.visitedScenes],
+  island: currentIsland(),
+  mood: state.mood,
+  ambience: ambience.current,
+  deductionsUnlocked: (state.data.deductions || [])
+    .filter(deductionUnlocked).map((d) => d.id),
+  deductionsSolved: (state.data.deductions || [])
+    .filter((d) => state.flags.has(d.id)).map((d) => d.id),
+});
+
+// 検証・デバッグ用にIndexedDB側の保存内容を公開する
+window.__idbDump = async () => ({
+  save: await idbGet(SAVE_KEY),
+  settings: await idbGet(SETTINGS_KEY),
+  audio: await idbGet(AUDIO_KEY),
 });
 
 document.addEventListener("keydown", (ev) => {
@@ -1113,6 +1552,8 @@ document.addEventListener("keydown", (ev) => {
 });
 
 async function boot() {
+  // 設定・音量のIndexedDB側の値を、最初の表示前に反映する
+  await hydrateStorage();
   try {
     const res = await fetch("data/scenario.json");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1136,6 +1577,7 @@ el.startButton.addEventListener("click", () => {
   el.overlay.hidden = true;
   el.text.focus(); // Enter／スペースのページ送りをすぐ使えるように
   playBgm(bgm.desired);
+  playAmbience(ambience.desired);
   // オーバーレイの裏で流れ終わっていた導入文は、開始後に流し直す
   if (!pendingDisplay && !typewriter.timer && state.currentLines.length > 0) {
     renderText(linesToText(state.currentLines));

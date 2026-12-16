@@ -310,3 +310,19 @@
 - 新画像 `docs/package-20261216.png`（1200×675、約643KB）に保存しREADMEの参照を差し替え（ファイル名変更でGitHub画像キャッシュ回避）。`docs/thumbnail.png` も同じ新画像に差し替え。旧パッケージは `materials/pre-package-fashion-2026-12-16/` に退避、旧 `docs/package.png` は残置。
 - 目視確認：構図踏襲（前景左の篠原横顔、霧の港・クレーン・フェリー、右桟橋の澪シルエット）、タイトル・サブタイトル右下で判読可、余分な文字なし、ホラー感なし。
 - git pushは未実施（親が実施）。
+
+## 2026-12-16 PLiCy投稿準備（IndexedDB二重書き＋投稿用zip、ローカルのみ）
+
+- 背景：安田がレビュー後にPLiCyへ投稿する可能性。PLiCyのクラウドセーブはIndexedDBのみ対象（localStorageは対象外）のため、保存を二重書き化した（ADR-0028、ADR-0004の保存先決定を置き換え）。
+- `src/engine.js`：セーブ・設定・音量をlocalStorage（同期）＋IndexedDB（非同期、DB名 `setouchi-miotsukushi`／ストア `kv`／キー名は従来どおり）へ二重書き。起動時に `savedAt` の新しい方を採用して相互に写す（旧localStorageデータはIndexedDBへ移行、localStorageは消さない）。ロードは両方を見て新しい方を使うため、localStorageが空でもIndexedDBだけで復元できる。IndexedDB不可の環境ではlocalStorageのみで従来どおり動く。設定・音量のJSONに `savedAt` を追加（旧版は無視するだけ）。
+- `tools/build-plicy-zip.py`（標準ライブラリのみ）：ランタイム必須ファイルだけ（index.html、src/、data/、参照img 37点、audio/*.ogg 6点＝計47ファイル）でzipを作成。materials/・verify/・music-candidates/・docs/・adr/・spec/・tools/・*.mid・prompts.md・media-generation-*・未参照の `img/character/*.png` 7点は除外。zip内の `data/scenario.json` から `?v=` を86箇所除去（リポジトリ側は未変更）。index.html 500KB未満・参照アセット欠落なし・ファイル名英数字安全・zip破損なしを検証してPASS/FAIL表示。今回の成果物：`~/workspace/proactivity/2026-12-16-plicy-setouchi/SetouchiNoMiotsukushi-PLiCy.zip`（22,606,010 bytes、再ビルドで同一ハッシュ）。
+- 検証：`tools/verify-storage.js` 新規（17 PASS／FAIL 0。二重書き、localStorage消去＋リロード後の設定・音量復元、localStorage空でのロード、旧データ移行）。既存 `tools/verify-ui.js` 27 PASS／FAIL 0。zipを展開して配信し `verify-storage.js`（VERIFY_ROOT指定）17 PASS／FAIL 0、404・JSエラーなし。
+- git push・デプロイ・PLiCyアップロードは未実施（安田のレビューと判断待ち。pushすればNetlify版にもIndexedDB対応が入る）。
+
+## 2026-12-17 ブラッシュアップ（ADR-0029）
+
+- 背景：安田レビュー「ストーリーは火サスであり。ゲーム性や演出が物足りない。やった人が瀬戸内行ってみたいと思ってもらいたい。島は架空のまま」。提示5案全部の実装指示。
+- 実装：①手帳（証拠品=章・入手場所付き／人物メモ=フラグ・証拠で増える／章末推理3択・誤答突っ込み・正答✓、章末一択は維持）②背景Ken Burns＋時間帯色味＋霧/雨（人物中央表示は不変、reduced-motion対応）③環境音7種・効果音6種を合成生成（tools/generate_ambience.py、BGM音量の35%・ミュート連動、証拠入手で紙の音＋手帳記録表示）④SVG地図（現在地・既訪・島説明、地図から移動、島移動時の小地図トースト、visitedScenesをセーブに追加）⑤分岐（推理誤答＋聞き込み順extraLinesIfFlag 6箇所、結末不変）＋旅情任意コマンド6つ（朝ごはん・朝市・焼きそば・蜜柑・たこ焼き・甲板の風）。
+- 変更：index.html、src/engine.js、src/style.css、data/scenario.json、audio/amb-*.ogg・se-*.ogg（新規13点）、tools/generate_ambience.py・verify-brushup.js（新規）、tools/verify-chapter5.js・verify-ui.js・verify-text-paging.js（新UIに合わせた期待値更新）、adr/0029＋索引、verify/47-brushup-map.png。
+- 検証：verify-brushup 39 PASS。既存全verify PASS（chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 56／storage 17／text-paging 32／ui 27）。PLiCy zip再ビルドPASS（60ファイル・22.41MiB、新規ogg含む。/tmpに生成のみ）。
+- push・デプロイ・PLiCyアップロードは未実施（安田のレビュー待ち）。

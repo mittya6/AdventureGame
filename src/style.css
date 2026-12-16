@@ -35,6 +35,10 @@ body {
   font-size: 13px;
   color: #9fb0c3;
   letter-spacing: 0.1em;
+  /* 手帳・地図ボタン追加でヘッダーが折り返し、章名の長さで
+   * 高さが変わって本文位置がずれるため、章名は常に2行目に置く */
+  flex-basis: 100%;
+  order: 3;
 }
 
 /* システムメニュー（ログ／セーブ／ロード／設定） */
@@ -46,12 +50,12 @@ body {
 
 #system-menu button {
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0.08em;
   background: #1d2735;
   color: #c7d3e2;
   border: 1px solid #3a4356;
-  padding: 4px 9px;
+  padding: 4px 7px;
   cursor: pointer;
 }
 
@@ -62,7 +66,11 @@ body {
 }
 
 #system-message {
-  min-height: 1.2em;
+  /* 証拠入手メッセージ等で高さが変わり本文位置がずれないよう固定 */
+  height: 1.2em;
+  line-height: 1.2;
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 13px;
   color: #d8c493;
   letter-spacing: 0.08em;
@@ -545,3 +553,164 @@ input[type="range"].volume-range::-moz-range-thumb {
   #volume-slider { width: 64px; }
   #start-card { padding: 32px 22px; }
 }
+
+/* ---- ブラッシュアップ（ADR-0029）: 背景の動き・手帳・地図 ---- */
+/* Ken Burns: 背景だけゆっくりズーム＆パン。人物（中央表示）には触れない */
+#scene-image {
+  animation: ken-burns 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes ken-burns {
+  from { transform: scale(1.04) translate(0.6%, 0.4%); }
+  to   { transform: scale(1.13) translate(-0.8%, -0.6%); }
+}
+
+/* 時間帯の色味＋天気エフェクト（人物より下、背景の上に重ねる） */
+#scene-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 1.2s ease;
+}
+#scene-fx.fx-time-morning {
+  background: linear-gradient(rgba(255, 214, 170, 0.14), rgba(120, 160, 200, 0.05));
+}
+#scene-fx.fx-time-day { background: transparent; }
+#scene-fx.fx-time-evening {
+  background: linear-gradient(rgba(255, 150, 80, 0.16), rgba(60, 40, 90, 0.18));
+}
+#scene-fx.fx-time-night {
+  background: linear-gradient(rgba(10, 18, 48, 0.28), rgba(6, 10, 30, 0.34));
+}
+/* 霧: ぼんやりした白い帯がゆっくり流れる */
+#scene-fx.fx-weather-fog::before,
+#scene-fx.fx-weather-fog::after {
+  content: "";
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 45%;
+  background: radial-gradient(ellipse at center,
+    rgba(235, 242, 248, 0.34), rgba(235, 242, 248, 0) 70%);
+  animation: fog-drift 16s ease-in-out infinite alternate;
+}
+#scene-fx.fx-weather-fog::before { top: 8%; }
+#scene-fx.fx-weather-fog::after {
+  top: 48%;
+  animation-duration: 22s;
+  animation-direction: alternate-reverse;
+}
+@keyframes fog-drift {
+  from { transform: translateX(-4%); opacity: 0.65; }
+  to   { transform: translateX(4%); opacity: 1; }
+}
+/* 雨: 細い斜線が流れ落ちる */
+#scene-fx.fx-weather-rain::before {
+  content: "";
+  position: absolute;
+  inset: -20% 0;
+  background: repeating-linear-gradient(105deg,
+    transparent 0 9px, rgba(200, 220, 240, 0.20) 9px 10px,
+    transparent 10px 19px);
+  animation: rain-fall 0.55s linear infinite;
+}
+@keyframes rain-fall {
+  from { transform: translateY(-6%); }
+  to   { transform: translateY(6%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #scene-image, #scene-fx::before, #scene-fx::after { animation: none; }
+}
+
+/* 手帳パネル */
+.notebook-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.notebook-tabs button {
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  background: #1d2735;
+  color: #c7d3e2;
+  border: 1px solid #3a4356;
+  padding: 5px 16px;
+  cursor: pointer;
+}
+.notebook-tabs button.active {
+  background: #2b3a50;
+  border-color: #c9a86a;
+  color: #fff;
+}
+.evidence-entry { margin: 0 0 16px; }
+.evidence-head {
+  color: #d8c493;
+  letter-spacing: 0.08em;
+  margin: 0 0 4px;
+}
+.evidence-entry p { margin: 0 0 4px; }
+.people-role { color: #9fb0c3; font-size: 13.5px; }
+.people-note { padding-left: 0.5em; }
+.deduction-entry { margin: 0 0 20px; }
+.deduction-choice {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  background: #1d2735;
+  color: #e8e4d8;
+  border: 1px solid #3a4356;
+  padding: 8px 14px;
+  margin: 0 0 6px;
+  cursor: pointer;
+}
+.deduction-choice:hover { background: #2b3a50; border-color: #c9a86a; color: #fff; }
+.deduction-reply { color: #c7d3e2; min-height: 1.6em; margin: 6px 0 0; }
+
+/* 地図 */
+.map-svg {
+  width: 100%;
+  height: auto;
+  background: linear-gradient(#16324a, #0f2438);
+  border: 1px solid #3a4356;
+}
+.map-route {
+  stroke: rgba(201, 168, 106, 0.55);
+  stroke-width: 0.5;
+  stroke-dasharray: 1.6 1.2;
+}
+.map-island ellipse {
+  fill: #33506b;
+  stroke: #7d97b0;
+  stroke-width: 0.4;
+}
+.map-island.visited ellipse { fill: #496a86; }
+.map-island.current ellipse {
+  fill: #7a6438;
+  stroke: #e8cf96;
+  stroke-width: 0.7;
+}
+.map-island text {
+  fill: #e8e4d8;
+  font-size: 4.6px;
+  text-anchor: middle;
+  letter-spacing: 0.08em;
+}
+.map-pin { fill: #e8cf96; }
+.map-note { color: #c7d3e2; margin: 10px 0; }
+
+/* 島を移ったときの小さな地図（操作を邪魔しない） */
+#map-toast {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 168px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  z-index: 3;
+}
+#map-toast.show { opacity: 0.94; }
+#map-toast[hidden] { display: none; }

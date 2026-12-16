@@ -294,6 +294,8 @@ async function main() {
   await mobile.waitForTimeout(500);
   await mobile.click("#start-button");
   await mobile.waitForTimeout(300);
+  await mobile.click("#text-window"); // タイプライターを全文表示にして▼を出す
+  await mobile.waitForTimeout(200);
   const mLayout1 = await mobile.evaluate(() => {
     const text = document.getElementById("text-window").getBoundingClientRect();
     const menu = document.getElementById("command-menu").getBoundingClientRect();

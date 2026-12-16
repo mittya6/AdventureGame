@@ -25,7 +25,6 @@ from collections import deque
 
 import numpy as np
 from PIL import Image, ImageFilter
-from rembg import new_session, remove
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -44,7 +43,7 @@ EXPRESSIONS = {
 TARGET_HEIGHT = 720  # 表示は高さ300px前後。Retina分を見て約2.4倍
 
 # rembgが濃色の服を消してしまう人物は色差方式で切り抜く（ADR-0025）
-CHROMA_NAMES = {"todo", "takuya"}
+CHROMA_NAMES = set(EXPRESSIONS)  # ADR-0026: 白い紙背景のため全員色差方式（未完成の白抜けを残す）
 
 
 def keep_center_component(alpha):
@@ -94,12 +93,12 @@ def chroma_alpha(crop):
         arr[:, :15].reshape(-1, 3), arr[:, -15:].reshape(-1, 3)])
     bg = np.median(border, axis=0)
     dist = np.sqrt(((arr - bg) ** 2).sum(axis=2))
-    lab, _ = ndimage.label(dist < 30)
+    lab, _ = ndimage.label(dist < 14)
     border_labels = set(np.unique(np.concatenate(
         [lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     bgmask = np.isin(lab, list(border_labels))
     alpha = np.where(
-        bgmask, np.clip((dist - 10) / 22 * 255, 0, 255), 255).astype(np.uint8)
+        bgmask, np.clip((dist - 4) / 12 * 255, 0, 255), 255).astype(np.uint8)
     alpha = np.array(Image.fromarray(alpha).filter(ImageFilter.MinFilter(3)))
     alpha = np.array(Image.fromarray(alpha).filter(
         ImageFilter.GaussianBlur(0.7)))
@@ -118,7 +117,10 @@ def main():
     unknown = [name for name in targets if name not in EXPRESSIONS]
     if unknown:
         raise SystemExit(f"unknown character(s): {', '.join(unknown)}")
-    session = new_session("u2net_human_seg")
+    session = None
+    if any(n not in CHROMA_NAMES for n in EXPRESSIONS if not targets or n in targets):
+        from rembg import new_session
+        session = new_session("u2net_human_seg")
     for name, expressions in EXPRESSIONS.items():
         if targets and name not in targets:
             continue
@@ -134,6 +136,7 @@ def main():
             if name in CHROMA_NAMES:
                 arr = np.dstack([np.array(crop), chroma_alpha(crop)])
             else:
+                from rembg import remove
                 cut = remove(crop, session=session)
                 arr = np.array(cut)
                 alpha = keep_center_component(arr[:, :, 3])

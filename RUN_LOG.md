@@ -292,3 +292,13 @@
 - 検証：全verify PASS／FAIL 0、JS/HTTPエラーなし：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。スクリーンショット verify/25（篠原・フェリー）・26（岡部・港）・44（澪・祭りの通り）で中央表示・顔位置・画風統一を目視確認。
 - パッケージ画像とキャラクター設定画は今回も対象外。
 - git pushは未実施（親が実施）。
+
+## 2026-12-16 キャラクターをファッションイラスト風へ作り直し
+
+- 安田承認：指定条件（hand-drawn fashion illustration, elongated expressive figures, loose confident linework, selective watercolor or marker washes, unfinished edges, large negative space, elegant spontaneous drawing quality）の篠原見本を「この感じいこう。すすめて」と承認し全体展開（ADR-0026、ADR-0025のキャラクター画風を置き換え。背景はADR-0024の手描き水彩のまま未変更）。
+- 全キャラクター8人×表情3種の腰上シートを作り直し（生成原画・切り抜きコンタクトシートは `materials/fashion-character-staging/`、シートは `materials/waist-sheets/`）。設定・服装・髪型・年齢感、表情の並びは維持。旧キャラ素材は `materials/pre-fashion-character-2026-12-16/` に退避。旧ポートレート `img/character/<name>.png` も新画風の既定表情で更新。
+- シート背景が白い紙色のため切り抜きは全員色差方式に変更（`tools/make_expression_cutouts.py`）。未完成の縁・白抜けは人物側に残る。淡い服（澪のカーディガン）が欠けないよう色差閾値を14に調整し、切り抜き24点をコンタクトシートで目視確認。
+- キャラクター表示は現行仕様維持（中央、顔中央やや上、ズーム176%、コード変更なし）。キャラクター画像URLを `?v=20261216d` に更新。
+- 検証：全verify PASS／FAIL 0：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。スクリーンショット verify/25（篠原・フェリー）・44（澪・祭りの通り）で中央表示・顔位置・画風統一を目視確認。
+- パッケージ画像とキャラクター設定画は今回も対象外。
+- git pushは未実施（親が実施）。

@@ -3,72 +3,72 @@
     "aoi": {
       "defaultExpression": "normal",
       "expressions": {
-        "normal": "img/character/aoi/normal.png?v=20261216c",
-        "smile": "img/character/aoi/smile.png?v=20261216c",
-        "surprised": "img/character/aoi/surprised.png?v=20261216c"
+        "normal": "img/character/aoi/normal.png?v=20261216d",
+        "smile": "img/character/aoi/smile.png?v=20261216d",
+        "surprised": "img/character/aoi/surprised.png?v=20261216d"
       },
       "name": "白石葵"
     },
     "kazuko": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/kazuko/angry.png?v=20261216c",
-        "normal": "img/character/kazuko/normal.png?v=20261216c",
-        "smile": "img/character/kazuko/smile.png?v=20261216c"
+        "angry": "img/character/kazuko/angry.png?v=20261216d",
+        "normal": "img/character/kazuko/normal.png?v=20261216d",
+        "smile": "img/character/kazuko/smile.png?v=20261216d"
       },
       "name": "三宅和子"
     },
     "kubota": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/kubota/angry.png?v=20261216c",
-        "normal": "img/character/kubota/normal.png?v=20261216c",
-        "smile": "img/character/kubota/smile.png?v=20261216c"
+        "angry": "img/character/kubota/angry.png?v=20261216d",
+        "normal": "img/character/kubota/normal.png?v=20261216d",
+        "smile": "img/character/kubota/smile.png?v=20261216d"
       },
       "name": "久保田源三"
     },
     "mio": {
       "defaultExpression": "smile",
       "expressions": {
-        "sad": "img/character/mio/sad.png?v=20261216c",
-        "smile": "img/character/mio/smile.png?v=20261216c",
-        "surprised": "img/character/mio/surprised.png?v=20261216c"
+        "sad": "img/character/mio/sad.png?v=20261216d",
+        "smile": "img/character/mio/smile.png?v=20261216d",
+        "surprised": "img/character/mio/surprised.png?v=20261216d"
       },
       "name": "三宅澪"
     },
     "okabe": {
       "defaultExpression": "normal",
       "expressions": {
-        "normal": "img/character/okabe/normal.png?v=20261216c",
-        "serious": "img/character/okabe/serious.png?v=20261216c",
-        "smile": "img/character/okabe/smile.png?v=20261216c"
+        "normal": "img/character/okabe/normal.png?v=20261216d",
+        "serious": "img/character/okabe/serious.png?v=20261216d",
+        "smile": "img/character/okabe/smile.png?v=20261216d"
       },
       "name": "岡部茂"
     },
     "shinohara": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/shinohara/angry.png?v=20261216c",
-        "normal": "img/character/shinohara/normal.png?v=20261216c",
-        "smile": "img/character/shinohara/smile.png?v=20261216c"
+        "angry": "img/character/shinohara/angry.png?v=20261216d",
+        "normal": "img/character/shinohara/normal.png?v=20261216d",
+        "smile": "img/character/shinohara/smile.png?v=20261216d"
       },
       "name": "篠原圭"
     },
     "takuya": {
       "defaultExpression": "smile",
       "expressions": {
-        "sad": "img/character/takuya/sad.png?v=20261216c",
-        "serious": "img/character/takuya/serious.png?v=20261216c",
-        "smile": "img/character/takuya/smile.png?v=20261216c"
+        "sad": "img/character/takuya/sad.png?v=20261216d",
+        "serious": "img/character/takuya/serious.png?v=20261216d",
+        "smile": "img/character/takuya/smile.png?v=20261216d"
       },
       "name": "大西拓也"
     },
     "todo": {
       "defaultExpression": "normal",
       "expressions": {
-        "angry": "img/character/todo/angry.png?v=20261216c",
-        "normal": "img/character/todo/normal.png?v=20261216c",
-        "smile": "img/character/todo/smile.png?v=20261216c"
+        "angry": "img/character/todo/angry.png?v=20261216d",
+        "normal": "img/character/todo/normal.png?v=20261216d",
+        "smile": "img/character/todo/smile.png?v=20261216d"
       },
       "name": "藤堂誠一"
     }

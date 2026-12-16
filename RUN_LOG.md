@@ -326,3 +326,11 @@
 - 変更：index.html、src/engine.js、src/style.css、data/scenario.json、audio/amb-*.ogg・se-*.ogg（新規13点）、tools/generate_ambience.py・verify-brushup.js（新規）、tools/verify-chapter5.js・verify-ui.js・verify-text-paging.js（新UIに合わせた期待値更新）、adr/0029＋索引、verify/47-brushup-map.png。
 - 検証：verify-brushup 39 PASS。既存全verify PASS（chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 56／storage 17／text-paging 32／ui 27）。PLiCy zip再ビルドPASS（60ファイル・22.41MiB、新規ogg含む。/tmpに生成のみ）。
 - push・デプロイ・PLiCyアップロードは未実施（安田のレビュー待ち）。
+
+## 2026-12-17 保存をIndexedDBのみへ一本化（ADR-0030）
+
+- 背景：安田指示「既存ユーザいないからlocalStorageの対応は消していい」。ADR-0028の二重書きを置き換え、セーブ・設定・音量をIndexedDB（DB名 `setouchi-miotsukushi`／ストア `kv`／キー名・形式は従来どおり）のみに保存する形へ変更。
+- `src/engine.js`：localStorage読み書き・起動時突き合わせ・旧データ移行を削除。設定・音量は `boot()` が `hydrateStorage()` をawaitして最初のシーン表示・BGM再生前に反映（読み込み完了前にユーザーが変えた値は上書きしない）。セーブはIndexedDB書き込み完了を待って成否表示。IndexedDB不可の環境では保存できず「セーブできなかった」と出るが、ゲームは既定値で進む。旧localStorageデータは読まれない。
+- 検証更新：`tools/verify-storage.js` をIndexedDBのみ前提に書き換え（20 PASS。localStorageに書かれないこと・リロード復元・旧localStorageデータが読まれないこと・IndexedDB不可でも起動すること）。`verify-ui.js`・`verify-music.js`・`verify-text-paging.js` の保存確認もIndexedDB前提に更新。
+- 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 56／storage 20／text-paging 32／ui 27）。PLiCy zip再ビルドPASS（60ファイル・22.41MiB、/tmpに生成のみ）、展開版でverify-storage 20 PASS。
+- push・デプロイ・PLiCyアップロードは未実施。

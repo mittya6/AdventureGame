@@ -52,11 +52,6 @@ async function main() {
     args: ["--autoplay-policy=no-user-gesture-required"],
   });
   const context = await browser.newContext({ viewport: { width: 900, height: 980 } });
-  // テキスト速度「一瞬」で開始し、ページ分割そのものを観測する
-  await context.addInitScript(() => {
-    localStorage.setItem("setouchi-miotsukushi-settings",
-      JSON.stringify({ textSpeed: 0 }));
-  });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -108,7 +103,23 @@ async function main() {
     };
   });
 
+  // テキスト速度「一瞬」で開始し、ページ分割そのものを観測する。
+  // 設定はIndexedDB保存（ADR-0030）なので、一度開いてDBを作り、
+  // 設定を書き込んでからリロードする
   await page.goto(url);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open("setouchi-miotsukushi", 1);
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(
+        JSON.stringify({ textSpeed: 0 }), "setouchi-miotsukushi-settings");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+    req.onerror = () => reject(req.error);
+  }));
+  await page.reload();
   await page.waitForTimeout(500);
   await page.click("#start-button");
   await page.waitForTimeout(300);

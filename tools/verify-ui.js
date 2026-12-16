@@ -185,9 +185,8 @@ async function main() {
   // 5b. セーブ→リロード→ロードで復元
   await page.click("#save-button");
   await page.waitForTimeout(200);
-  const savedRaw = await page.evaluate(() =>
-    localStorage.getItem("setouchi-miotsukushi-save"));
-  check("セーブがlocalStorageに保存", !!savedRaw &&
+  const savedRaw = (await page.evaluate(() => window.__idbDump())).save;
+  check("セーブがIndexedDBに保存", !!savedRaw &&
     JSON.parse(savedRaw).sceneId === "minshuku");
   const beforeReload = await game();
 
@@ -262,11 +261,11 @@ async function main() {
   check("本文クリックでそのページの全文表示",
     s.textShown === s.textPageFull);
 
-  // 章終了まで通し
-  await page.evaluate(() => {
-    localStorage.setItem("setouchi-miotsukushi-settings",
-      JSON.stringify({ textSpeed: 0 }));
-  });
+  // 章終了まで通し（速度を一瞬に戻す）
+  await page.click("#settings-button");
+  await page.waitForTimeout(200);
+  await page.selectOption("#settings-text-speed", "0");
+  await page.click("#panel-close");
   check("半券を見せる", await clickCmd("半券を見せる"));
   await page.waitForTimeout(400);
   s = await game();

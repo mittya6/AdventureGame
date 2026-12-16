@@ -40,8 +40,8 @@
  *
  * システム機能（ADR-0004）:
  * - バックログ: 表示したテキストと選んだコマンドを順に記録し「ログ」で一覧表示
- * - セーブ／ロード: 進行状態を localStorage＋IndexedDB（1スロット）に
- *   二重保存・復元（ADR-0028。PLiCyのクラウドセーブはIndexedDBのみ対象）
+ * - セーブ／ロード: 進行状態を IndexedDB（1スロット）に保存・復元
+ *   （ADR-0030。PLiCyのクラウドセーブ対象に合わせIndexedDBのみ）
  * - 設定: BGM音量とテキスト表示速度（タイプライター）。どちらも実際に効く
  * - 既読マーク: 一度選んだコマンドに✓と色変化。シーンごとに保持し、
  *   同じシーンに戻っても残る（調べ直しの防止）
@@ -116,12 +116,13 @@ const el = {
   mapToast: document.getElementById("map-toast"),
 };
 
-/* ---- 保存（localStorage＋IndexedDB二重書き、ADR-0028） ----
- * PLiCyのクラウドセーブはIndexedDBをコピーし、localStorageは対象外。
- * そのためセーブ・設定・音量は両方に書き、起動時に新しい方を採用する。
- * IndexedDBが使えない環境（ブロック・プライベートモード等）でも
- * localStorageだけで従来どおり動く。IDB_NAMEは絶対に変えないこと
- * （変えると既存セーブが孤児になる）。 */
+/* ---- 保存（IndexedDBのみ、ADR-0030） ----
+ * PLiCyのクラウドセーブはIndexedDBをコピーする仕様のため、
+ * セーブ・設定・音量はすべてIndexedDBに保存する。
+ * 読み込みは非同期なので、設定・音量は起動時（boot）に読み込んでから
+ * 最初のシーン表示・BGM再生に反映する。IndexedDBが使えない環境では
+ * 保存だけできず、ゲーム自体は既定値・メモリ上の状態で進む。
+ * IDB_NAMEは絶対に変えないこと（変えると既存セーブが孤児になる）。 */
 const IDB_NAME = "setouchi-miotsukushi";
 const IDB_STORE = "kv";
 let idbPromise = null;
@@ -164,39 +165,25 @@ function idbGet(key) {
 }
 
 function idbSet(key, value) {
-  // fire-and-forget。失敗してもゲームは止めない
-  openIdb().then((db) => {
-    if (!db) return;
-    try {
-      db.transaction(IDB_STORE, "readwrite")
-        .objectStore(IDB_STORE).put(value, key);
-    } catch (err) { /* 保存できなくても続ける */ }
-  }).catch(() => { /* 同上 */ });
+  // 書き込み完了（トランザクション完了）で true、失敗で false。
+  // 失敗してもゲームは止めない（セーブ時は成否をメッセージに出す）
+  return openIdb().then((db) => {
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(value, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (err) { resolve(false); }
+    });
+  }).catch(() => false);
 }
 
-// localStorageへ同期書き込み（戻り値はその成否）＋IndexedDBへ非同期書き込み
-function storageSet(key, value) {
-  let ok = true;
-  try {
-    localStorage.setItem(key, value);
-  } catch (err) { ok = false; }
-  idbSet(key, value);
-  return ok;
-}
-
-function storageGetLocal(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch (err) { return null; }
-}
-
-// 保存JSONのsavedAt（ms）。読めなければ0
-function savedAtMs(raw) {
-  try {
-    const t = Date.parse(JSON.parse(raw).savedAt);
-    return Number.isFinite(t) ? t : 0;
-  } catch (err) { return 0; }
-}
+// 起動時の読み込み完了前にユーザーが設定・音量を変えたら、
+// 読み込んだ古い値で上書きしないための印
+const storageTouched = { settings: false, audio: false };
 
 /* ---- 設定（テキスト表示速度） ---- */
 const SETTINGS_KEY = "setouchi-miotsukushi-settings";
@@ -207,17 +194,11 @@ const TEXT_SPEEDS = [
   { value: 12, label: "はやい" },
   { value: 0, label: "一瞬" },
 ];
-const settings = { textSpeed: 12 };
-try {
-  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-  if (TEXT_SPEEDS.some((s) => s.value === saved.textSpeed)) {
-    settings.textSpeed = saved.textSpeed;
-  }
-} catch (err) { /* 保存が壊れていても既定値で進む */ }
+const settings = { textSpeed: 12 }; // 保存値は起動時に hydrateStorage() で反映
 
 function saveSettings() {
-  // savedAtは起動時にlocalStorage／IndexedDBの新しい方を選ぶためのもの
-  storageSet(SETTINGS_KEY, JSON.stringify(
+  storageTouched.settings = true;
+  idbSet(SETTINGS_KEY, JSON.stringify(
     { ...settings, savedAt: new Date().toISOString() }));
 }
 
@@ -225,7 +206,7 @@ function saveSettings() {
  * 曲の対応は data/scenario.json の music（ID→{name, src}）。
  * シーン／コマンドの bgm で切り替え、同じ曲なら再生し直さない。
  * ブラウザ制約のため、開始オーバーレイのクリック後に再生を始める。
- * 音量・ミュートは localStorage＋IndexedDB に保存する（ADR-0028）。 */
+ * 音量・ミュートは IndexedDB に保存する（ADR-0030）。 */
 const AUDIO_KEY = "setouchi-miotsukushi-audio";
 const bgm = {
   player: new Audio(),
@@ -238,14 +219,11 @@ const bgm = {
 };
 bgm.player.loop = true;
 bgm.player.preload = "auto";
-try {
-  const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) || "{}");
-  if (typeof saved.volume === "number") bgm.volume = saved.volume;
-  if (typeof saved.muted === "boolean") bgm.muted = saved.muted;
-} catch (err) { /* 保存が壊れていても既定値で進む */ }
+// 保存値（音量・ミュート）は起動時に hydrateStorage() で反映する
 
 function saveAudioSettings() {
-  storageSet(AUDIO_KEY, JSON.stringify({
+  storageTouched.audio = true;
+  idbSet(AUDIO_KEY, JSON.stringify({
     volume: bgm.volume, muted: bgm.muted,
     savedAt: new Date().toISOString(),
   }));
@@ -1353,10 +1331,10 @@ function openSettings() {
   paintVolumeSlider(volume);
 }
 
-/* ---- セーブ／ロード（1スロット、localStorage＋IndexedDB） ---- */
+/* ---- セーブ／ロード（1スロット、IndexedDBのみ） ---- */
 const SAVE_KEY = "setouchi-miotsukushi-save";
 
-function saveGame() {
+async function saveGame() {
   if (!state.sceneId) return;
   const visited = {};
   Object.entries(state.visited).forEach(([sceneId, set]) => {
@@ -1378,7 +1356,7 @@ function saveGame() {
     visitedScenes: [...state.visitedScenes],
     ambience: ambience.desired,
   };
-  if (storageSet(SAVE_KEY, JSON.stringify(data))) {
+  if (await idbSet(SAVE_KEY, JSON.stringify(data))) {
     const scene = state.data.scenes[state.sceneId];
     showSystemMessage(`セーブした（${(scene && scene.place) || state.sceneId}）`);
   } else {
@@ -1387,17 +1365,7 @@ function saveGame() {
 }
 
 async function loadGame() {
-  // localStorageとIndexedDBの両方を見て、savedAtが新しい方を使う。
-  // PLiCyのクラウドセーブ復元直後（localStorageが空・古い）でも読める
-  const localRaw = storageGetLocal(SAVE_KEY);
-  const idbRaw = await idbGet(SAVE_KEY);
-  let raw = localRaw;
-  if (idbRaw && (!localRaw || savedAtMs(idbRaw) > savedAtMs(localRaw))) {
-    raw = idbRaw;
-    try { localStorage.setItem(SAVE_KEY, idbRaw); } catch (err) { /* 続ける */ }
-  } else if (localRaw && localRaw !== idbRaw) {
-    idbSet(SAVE_KEY, localRaw); // 新しいlocalStorage側をIndexedDBへ同期
-  }
+  const raw = await idbGet(SAVE_KEY);
   let data = null;
   try {
     data = JSON.parse(raw || "null");
@@ -1426,50 +1394,34 @@ async function loadGame() {
   showSystemMessage("ロードした");
 }
 
-/* 起動時の同期（ADR-0028）:
- * - IndexedDBにだけある／IndexedDBの方が新しい値は採用して
- *   localStorageへも写す（PLiCyクラウドセーブ復元・別端末想定）
- * - localStorageにだけある／そちらの方が新しい値はIndexedDBへ写す
- *   （旧バージョンのセーブ・設定の移行。localStorageは消さない）
- * - 設定・音量はsavedAtなしの旧データ同士ならIndexedDBを優先する */
+/* 起動時の読み込み（ADR-0030）:
+ * 設定・音量をIndexedDBから読み、最初のシーン表示・BGM再生の前に
+ * 反映する（boot() が await する）。読み込み完了前にユーザーが
+ * 設定・音量を変えていたら、その新しい値を優先して上書きしない。
+ * セーブはロード時に読むのでここでは触らない。 */
 async function hydrateStorage() {
-  const [idbSettings, idbAudio, idbSave] = await Promise.all([
-    idbGet(SETTINGS_KEY), idbGet(AUDIO_KEY), idbGet(SAVE_KEY),
+  const [idbSettings, idbAudio] = await Promise.all([
+    idbGet(SETTINGS_KEY), idbGet(AUDIO_KEY),
   ]);
 
-  const localSettings = storageGetLocal(SETTINGS_KEY);
-  if (idbSettings && (!localSettings ||
-      savedAtMs(idbSettings) >= savedAtMs(localSettings))) {
+  if (idbSettings && !storageTouched.settings) {
     try {
       const saved = JSON.parse(idbSettings);
       if (TEXT_SPEEDS.some((s) => s.value === saved.textSpeed)) {
         settings.textSpeed = saved.textSpeed;
+        const speedSelect = document.getElementById("settings-text-speed");
+        if (speedSelect) speedSelect.value = String(settings.textSpeed);
       }
-      localStorage.setItem(SETTINGS_KEY, idbSettings);
-    } catch (err) { /* 壊れていれば既定値・localStorage側で進む */ }
-  } else if (localSettings && localSettings !== idbSettings) {
-    idbSet(SETTINGS_KEY, localSettings);
+    } catch (err) { /* 壊れていれば既定値で進む */ }
   }
 
-  const localAudio = storageGetLocal(AUDIO_KEY);
-  if (idbAudio && (!localAudio ||
-      savedAtMs(idbAudio) >= savedAtMs(localAudio))) {
+  if (idbAudio && !storageTouched.audio) {
     try {
       const saved = JSON.parse(idbAudio);
       if (typeof saved.volume === "number") bgm.volume = saved.volume;
       if (typeof saved.muted === "boolean") bgm.muted = saved.muted;
-      localStorage.setItem(AUDIO_KEY, idbAudio);
       applyVolume();
-    } catch (err) { /* 壊れていれば既定値・localStorage側で進む */ }
-  } else if (localAudio && localAudio !== idbAudio) {
-    idbSet(AUDIO_KEY, localAudio);
-  }
-
-  const localSave = storageGetLocal(SAVE_KEY);
-  if (idbSave && (!localSave || savedAtMs(idbSave) > savedAtMs(localSave))) {
-    try { localStorage.setItem(SAVE_KEY, idbSave); } catch (err) { /* 続ける */ }
-  } else if (localSave && localSave !== idbSave) {
-    idbSet(SAVE_KEY, localSave);
+    } catch (err) { /* 壊れていれば既定値で進む */ }
   }
 }
 

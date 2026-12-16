@@ -136,9 +136,8 @@ async function main() {
   s = await bgm();
   check("音量スライダー30%反映", !s.muted && Math.abs(s.playerVolume - 0.3) < 0.01,
     JSON.stringify(s));
-  const saved = await page.evaluate(() =>
-    localStorage.getItem("setouchi-miotsukushi-audio"));
-  check("設定がlocalStorage保存", !!saved && JSON.parse(saved).volume === 0.3, saved);
+  const saved = (await page.evaluate(() => window.__idbDump())).audio;
+  check("音量設定がIndexedDB保存", !!saved && JSON.parse(saved).volume === 0.3, saved);
 
   check("JSエラーなし", errors.length === 0, errors.join(" | "));
   check("HTTPエラーなし", badResponses.length === 0, badResponses.join(" | "));

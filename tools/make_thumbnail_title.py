@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """『瀬戸内の澪標』パッケージ画像にタイトル文字を合成する。
 
-原画（文字なし）docs/keyvisual-suspense-candidates/suspense-1.png から
-docs/thumbnail.png を作り直す。画像生成AIで文字を入れると崩れるため、
+原画（文字なし）materials/package-fashion-staging/package-base.webp から
+docs/package-20261216.png を作り直す。画像生成AIで文字を入れると崩れるため、
 Pillow で明朝系フォントを影・縁取り付きで合成する。
+2026-12-16: 画風をファッションイラスト風キャラ＋手描き水彩背景へ変更（ADR-0027）。
+明るい水彩原画に合わせ、採用パターンDは墨色文字＋紙色ハローに変更した。
+旧原画は docs/keyvisual-suspense-candidates/suspense-1.png、
+旧パッケージは materials/pre-package-fashion-2026-12-16/ に退避。
 
 使い方:
-    python3 tools/make_thumbnail_title.py            # 採用パターンを thumbnail.png へ
+    python3 tools/make_thumbnail_title.py            # 採用パターンを package-20261216.png へ
     python3 tools/make_thumbnail_title.py --candidates /tmp/dir
-        # 候補3パターンを指定フォルダへ書き出す（目視比較用）
+        # 候補パターンを指定フォルダへ書き出す（目視比較用）
 """
 import argparse
 import os
@@ -17,8 +21,8 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "docs", "keyvisual-suspense-candidates", "suspense-1.png")
-DST = os.path.join(ROOT, "docs", "thumbnail.png")
+SRC = os.path.join(ROOT, "materials", "package-fashion-staging", "package-base.webp")
+DST = os.path.join(ROOT, "docs", "package-20261216.png")
 TITLE = "瀬戸内の澪標"
 # サブタイトル候補（真相のネタバレなし）:
 #   1. 消えた看護師と、潮の満ち引きの謎  ← 採用。失踪という導入と
@@ -41,17 +45,17 @@ def load_font(size):
     raise SystemExit("明朝系フォントが見つからない")
 
 
-def text_layer(size, draw_fn):
-    """透明レイヤーに描いて影（ぼかした黒）を付けた画像を返す。"""
+def text_layer(size, draw_fn, shadow_rgb=(5, 8, 14), blur=6):
+    """透明レイヤーに描いて影（ぼかした色）を付けた画像を返す。"""
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
     draw_fn(ImageDraw.Draw(layer))
     shadow = Image.new("RGBA", size, (0, 0, 0, 0))
     alpha = layer.split()[3].point(lambda a: int(a * 0.85))
     shadow.putalpha(alpha)
     shadow = Image.composite(
-        Image.new("RGBA", size, (5, 8, 14, 255)), shadow, alpha
+        Image.new("RGBA", size, shadow_rgb + (255,)), shadow, alpha
     )
-    shadow = shadow.filter(ImageFilter.GaussianBlur(6))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(blur))
     shadow.alpha_composite(layer)
     return shadow
 
@@ -143,20 +147,11 @@ def pattern_vertical(base):
 def pattern_bottom_right(base):
     """D: 右下にタイトル＋その下にサブタイトル（安田指示 2026-12-15）。
 
-    右下は桟橋・木箱・ロープで煩雑なため、右下隅へ向かって濃くなる
-    暗グラデーションの座布団を敷く。桟橋の澪（中央右、y≈400-470）や
-    フェリーを隠さないよう、文字ブロックは y≈500 以下に収める。
+    2026-12-16の水彩原画は明るいため、暗グラデーションの座布団は敷かず、
+    墨色文字＋紙色ハローで読ませる。桟橋の澪（中央右）やフェリーを
+    隠さないよう、文字ブロックは y≈500 以下に収める。
     """
     img = base.copy()
-    # 右下隅へ向かって濃くなるグラデーション
-    grad = Image.new("L", img.size, 0)
-    px = grad.load()
-    for yy in range(img.height):
-        ty = max(0.0, (yy - (img.height - 240)) / 240)
-        for xx in range(img.width):
-            tx = max(0.0, (xx - (img.width - 760)) / 760)
-            px[xx, yy] = int(200 * (ty * ty) * (0.35 + 0.65 * tx))
-    img = Image.composite(Image.new("RGBA", img.size, (6, 10, 18, 255)), img, grad)
 
     probe = ImageDraw.Draw(img)
     title_font = load_font(84)
@@ -174,13 +169,15 @@ def pattern_bottom_right(base):
 
     def draw(d):
         draw_spaced(d, (title_x, title_y), TITLE, title_font, title_tracking,
-                    fill=(246, 241, 230, 255), stroke_width=3,
-                    stroke_fill=(8, 12, 20, 255))
+                    fill=(22, 36, 54, 255), stroke_width=2,
+                    stroke_fill=(246, 243, 235, 255))
         draw_spaced(d, (sub_x, sub_y), SUBTITLE, sub_font, sub_tracking,
-                    fill=(226, 216, 196, 255), stroke_width=2,
-                    stroke_fill=(8, 12, 20, 255))
+                    fill=(46, 60, 76, 255), stroke_width=1,
+                    stroke_fill=(246, 243, 235, 255))
 
-    img.alpha_composite(text_layer(img.size, draw))
+    img.alpha_composite(
+        text_layer(img.size, draw, shadow_rgb=(248, 245, 238), blur=8)
+    )
     return img
 
 
@@ -210,7 +207,8 @@ def main():
     args = ap.parse_args()
 
     base = Image.open(SRC).convert("RGBA")
-    assert base.size == (1200, 675), base.size
+    if base.size != (1200, 675):
+        base = base.resize((1200, 675), Image.LANCZOS)
 
     if args.candidates:
         os.makedirs(args.candidates, exist_ok=True)

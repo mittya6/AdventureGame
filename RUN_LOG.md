@@ -302,3 +302,11 @@
 - 検証：全verify PASS／FAIL 0：verify-chapter2 42／verify-chapter3 58／verify-chapter4 98／verify-chapter5 140／verify-expression 14／verify-image-order 11／verify-music 22／verify-staged-background 56／verify-text-paging 32／verify-ui 27。スクリーンショット verify/25（篠原・フェリー）・44（澪・祭りの通り）で中央表示・顔位置・画風統一を目視確認。
 - パッケージ画像とキャラクター設定画は今回も対象外。
 - git pushは未実施（親が実施）。
+
+## 2026-12-16 パッケージ画像を現行画風へ作り直し
+
+- 安田指示：README.mdのパッケージ画像も同じ雰囲気（ファッションイラスト風キャラ＋手描き水彩背景）にしてほしい（ADR-0027、ADR-0011の採用画像の画風を置き換え。構図・タイトル右下配置・サブタイトルは踏襲）。
+- 文字なし原画を生成（旧パッケージの構図＋篠原見本 `materials/fashion-illustration-sample/` を参照。原画は `materials/package-fashion-staging/package-base.webp`）。タイトルは `tools/make_thumbnail_title.py` で合成。明るい水彩原画に合わせ文字を墨色＋紙色ハローに変更し、同ツールの入出力（原画パス／`docs/package-20261216.png`）と1200×675リサイズ対応を更新した。
+- 新画像 `docs/package-20261216.png`（1200×675、約643KB）に保存しREADMEの参照を差し替え（ファイル名変更でGitHub画像キャッシュ回避）。`docs/thumbnail.png` も同じ新画像に差し替え。旧パッケージは `materials/pre-package-fashion-2026-12-16/` に退避、旧 `docs/package.png` は残置。
+- 目視確認：構図踏襲（前景左の篠原横顔、霧の港・クレーン・フェリー、右桟橋の澪シルエット）、タイトル・サブタイトル右下で判読可、余分な文字なし、ホラー感なし。
+- git pushは未実施（親が実施）。

@@ -105,6 +105,11 @@ const el = {
   opening: document.getElementById("opening-screen"),
   gameScreen: document.getElementById("game-screen"),
   startButton: document.getElementById("start-button"),
+  footerBar: document.getElementById("footer-bar"),
+  gearButton: document.getElementById("gear-button"),
+  gearPanel: document.getElementById("gear-panel"),
+  gearClose: document.getElementById("gear-close"),
+  gearBadge: document.getElementById("gear-badge"),
   muteButton: document.getElementById("mute-button"),
   volumeSlider: document.getElementById("volume-slider"),
   systemMessage: document.getElementById("system-message"),
@@ -1233,16 +1238,50 @@ function executeCommand(index) {
   renderMenu();
 }
 
+/* ---- ギアパネル（ADR-0032） ----
+ * フッター常時表示はタイトル・章タイトル・ギアボタンのみ。
+ * 手帳・地図・ログ・セーブ・ロード・設定・ミュート・音量・
+ * システムメッセージ・操作ガイドはギアボタンで開くパネルに収納する。 */
+function setGearPanel(open) {
+  el.gearPanel.hidden = !open;
+  el.gearButton.setAttribute("aria-expanded", String(open));
+  el.gearButton.setAttribute("aria-label",
+    open ? "メニューを閉じる" : "メニューを開く");
+  if (open) el.gearBadge.hidden = true;
+}
+
+function gearPanelOpen() {
+  return !el.gearPanel.hidden;
+}
+
+el.gearButton.addEventListener("click", () => setGearPanel(!gearPanelOpen()));
+el.gearClose.addEventListener("click", () => {
+  setGearPanel(false);
+  el.gearButton.focus();
+});
+// パネルの外をクリックしたら閉じる
+document.addEventListener("click", (ev) => {
+  if (gearPanelOpen() && !el.footerBar.contains(ev.target)) {
+    setGearPanel(false);
+  }
+});
+
 /* ---- システムメッセージ ---- */
 let messageTimer = null;
 function showSystemMessage(text) {
   el.systemMessage.textContent = text;
+  // メッセージはギアパネルの中にあるので、閉じている間はギアに印を付ける
+  if (text && !gearPanelOpen()) el.gearBadge.hidden = false;
   clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => { el.systemMessage.textContent = ""; }, 4000);
+  messageTimer = setTimeout(() => {
+    el.systemMessage.textContent = "";
+    el.gearBadge.hidden = true;
+  }, 4000);
 }
 
 /* ---- パネル（ログ／設定） ---- */
 function openPanel(title) {
+  setGearPanel(false); // 手帳・地図・ログ・設定を開いたらギアパネルは閉じる
   el.panelTitle.textContent = title;
   el.panelBody.innerHTML = "";
   el.panelOverlay.hidden = false;
@@ -1481,6 +1520,14 @@ document.addEventListener("keydown", (ev) => {
   const target = ev.target;
   if (target && target.closest &&
       target.closest("input, select, textarea")) return;
+  if (gearPanelOpen()) {
+    if (ev.key === "Escape") {
+      setGearPanel(false);
+      el.gearButton.focus();
+    }
+    // ギアパネル表示中はコマンド操作を受けない（Tabでの移動は許可）
+    if (ev.key !== "Tab") return;
+  }
   if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
     ev.preventDefault();
     if (messageInProgress()) return; // メッセージ中は選択を動かさない

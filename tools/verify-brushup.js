@@ -26,6 +26,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -61,6 +77,7 @@ async function main() {
     }
   };
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     await finishMessage();
     const btns = page.locator("#command-menu button");
     const n = await btns.count();
@@ -104,7 +121,7 @@ async function main() {
   /* 証拠品と手帳 */
   check("手紙を読む", await clickCmd("和子からの手紙"));
   await finishMessage();
-  await page.click("#notebook-button");
+  await openGear(page); await page.click("#notebook-button");
   await page.waitForTimeout(300);
   let panel = await page.textContent("#panel-body");
   check("手帳・証拠品に和子からの手紙（章・入手場所付き）",
@@ -124,7 +141,7 @@ async function main() {
 
   /* 地図（現在地と移動） */
   await finishMessage();
-  await page.click("#map-button");
+  await openGear(page); await page.click("#map-button");
   await page.waitForTimeout(300);
   panel = await page.textContent("#panel-body");
   check("地図に4島と現在地", panel.includes("潮見島") && panel.includes("鉄浜島") &&
@@ -172,7 +189,7 @@ async function main() {
   check("霧クラスが付いている", fx2.includes("fx-weather-fog"), fx2);
   check("第1章の推理が解禁", s.deductionsUnlocked.includes("deduce_ch1"));
 
-  await page.click("#notebook-button");
+  await openGear(page); await page.click("#notebook-button");
   await page.waitForTimeout(300);
   await page.locator(".notebook-tabs button", { hasText: "推理" }).click();
   await page.waitForTimeout(200);
@@ -204,13 +221,13 @@ async function main() {
   check("鉄浜島に到着", s.sceneId === "tetsuhama_port" && s.island === "tetsuhama");
 
   /* セーブ／ロードで手帳まわり（推理解決・既訪）が残る */
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(400);
   await page.reload();
   await page.waitForTimeout(700);
   await page.click("#start-button");
   await page.waitForTimeout(400);
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(600);
   await finishMessage();
   s = await game();

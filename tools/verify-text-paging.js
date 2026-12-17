@@ -31,6 +31,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -73,6 +89,7 @@ async function main() {
     };
   });
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     const btns = page.locator("#command-menu button");
     for (let i = 0; i < await btns.count(); i += 1) {
       if ((await btns.nth(i).textContent()).includes(labelPart)) {
@@ -212,7 +229,7 @@ async function main() {
     JSON.stringify(endLayout));
 
   // バックログには全文が残る
-  await page.click("#backlog-button");
+  await openGear(page); await page.click("#backlog-button");
   await page.waitForTimeout(250);
   const backlogText = await page.locator("#panel-body").textContent();
   check("バックログに手紙の全文が残る",
@@ -224,10 +241,10 @@ async function main() {
 
   // セーブ／ロードでページ位置も復元される（現在は手紙の最終ページ）
   const savedPage = s.pageIndex;
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(200);
   check("別のコマンドへ移動", await clickCmd("海と島々"));
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(300);
   s = await game();
   check("ロードでページ位置も復元される",
@@ -237,7 +254,7 @@ async function main() {
 
   // タイプライター: 表示中クリック=そのページ全文、次クリック=次ページ
   check("手紙を読み直す", await clickCmd("和子からの手紙"));
-  await page.click("#settings-button");
+  await openGear(page); await page.click("#settings-button");
   await page.waitForTimeout(200);
   await page.selectOption("#settings-text-speed", "60"); // ゆっくり
   await page.click("#panel-close");

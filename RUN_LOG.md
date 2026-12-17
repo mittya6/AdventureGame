@@ -342,3 +342,11 @@
 - 変更：index.html、src/style.css、src/engine.js（オープニング⇔ゲーム画面の切り替えのみ）、tools/verify-ui.js（オープニング表示・フッター集約・ノートPC収まりのチェック追加、32 PASS）、tools/verify-music.js（オープニング確認に更新）、adr/0031＋索引、verify/10-opening.png（旧10-start-overlay.pngは削除）・48/49（ノートPC収まり、コマンド7つ複製の最悪ケース）・50/51（1366×768のオープニング／ゲーム画面）。
 - 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 57／storage 20／text-paging 32／ui 32）。1366×768・1920×1080・1366×660（ブラウザ枠想定）でコマンド7つでもスクロールなし、フッター下端は768px高で694px。人物中央・顔やや上・176%ズーム、章末次章一択（ADR-0021）、IndexedDBのみ（ADR-0030）は不変。390×667の小さいスマホではコマンド7つ時に下がはみ出す（従来も同様の制約）。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-17 フッターをギアボタンに整理（ADR-0032）
+
+- 背景：安田指摘「右下の手帳、地図などのUIがわちゃわちゃしている。ギアアイコンの設定ボタンを作って、押したら表示されるようにしてほしい。フッターはタイトルおよび章タイトルとギアアイコンだけ表示」。
+- 実装：フッター常時表示をタイトル・章タイトル・ギアボタン（SVG、右下）のみにし、手帳・地図・ログ・セーブ・ロード・設定・ミュート・音量スライダー・システムメッセージ・操作ガイドをギア押下で開くポップオーバーパネル（`#gear-panel`、フッターの上に右寄せで重なる。レイアウト高さに影響なし）に収納。閉じ方は✕・ギア再押下・外側クリック・Escapeの4通り。手帳・地図・ログ・設定（モーダル）を開くとギアパネルは自動で閉じ、セーブ・ロードは結果メッセージが見えるよう開いたまま。パネルが閉じている間にシステムメッセージが出たらギアにドット印。パネル表示中はコマンドのキー操作を受け付けない（Tab・音量矢印キーは許可）。オープニングの音楽注意書きを「フッター右下のギアボタンから消せます」に変更。
+- 変更：index.html、src/style.css、src/engine.js、tools/verify-ui.js（フッター常時表示・ギア開閉・1366×768通常時／展開時のチェック追加、32→36 PASS。スクリーンショット verify/51-game-laptop.png 更新・52-gear-panel-laptop.png 新規）、各種ボタンを押す既存verify 8本（brushup／chapter2／expression／image-order／music／staged-background／storage／text-paging。押す前にギアを開く・コマンド前に閉じる形に更新）、adr/0032＋索引。verify/48・49も再生成。
+- 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 56／storage 20／text-paging 32／ui 36）。1366×768でフッター下端631px（通常時、コマンド7つ最悪ケースでも678px）、ギアパネル展開時もパネル全体が画面内（上端336px〜下端583px）でスクロールなし。人物中央・176%ズーム、章末次章一択（ADR-0021）、IndexedDBのみ（ADR-0030）、オープニング画面は不変。
+- push・デプロイは未実施（安田の確認待ち）。

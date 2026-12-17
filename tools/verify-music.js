@@ -24,6 +24,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -60,6 +76,7 @@ async function main() {
     }
   };
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     await finishMessage();
     const btns = page.locator("#command-menu button");
     const n = await btns.count();
@@ -123,12 +140,12 @@ async function main() {
   await page.screenshot({ path: path.join(ROOT, "verify/13-ending-music.png") });
 
   // ミュートと音量
-  await page.click("#mute-button");
+  await openGear(page); await page.click("#mute-button");
   await page.waitForTimeout(200);
   s = await bgm();
   check("ミュートで音量0・再生継続", s.muted && s.playerVolume === 0 && !s.paused,
     JSON.stringify(s));
-  await page.click("#mute-button");
+  await openGear(page); await page.click("#mute-button");
   await page.evaluate(() => {
     const slider = document.getElementById("volume-slider");
     slider.value = "30";

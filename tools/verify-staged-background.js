@@ -28,6 +28,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -72,6 +88,7 @@ async function main() {
     }
   };
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     await finishMessage();
     const btns = page.locator("#command-menu button");
     for (let i = 0; i < await btns.count(); i += 1) {
@@ -115,7 +132,7 @@ async function main() {
   await shot("31-staged-minshuku.png");
 
   // セーブして、切替前ページの復元も後で確認する
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(200);
 
   // ページを送り、「窓の外」のページに着くまでは民宿のままであること
@@ -158,7 +175,7 @@ async function main() {
   check("sunset kept at chapter end", (v.scene || "").includes("sunset.png"));
 
   // ロードで切替前の民宿背景＋和子表示に戻る
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(400);
   await waitPage();
   v = await view();
@@ -246,7 +263,7 @@ async function main() {
   check("bgm still explore at dock", (await bgm()).desired === "explore");
   await shot("33-staged-dock.png");
 
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(200);
 
   let sawChapterEnd = false;
@@ -271,7 +288,7 @@ async function main() {
   check("bgm ending at chapter2 end", (await bgm()).desired === "ending");
   await shot("34-staged-ch2-sunset.png");
 
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(400);
   await waitPage();
   v = await view();

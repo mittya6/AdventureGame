@@ -14,7 +14,7 @@
       <p id="opening-title">瀬戸内の澪標</p>
       <p id="opening-sub">瀬戸内の島々を巡る、コマンド選択式推理アドベンチャー</p>
       <button id="start-button" type="button">はじめる</button>
-      <p id="opening-note">音楽が流れます（フッターの♪で消せます）</p>
+      <p id="opening-note">音楽が流れます（フッター右下のギアボタンから消せます）</p>
     </div>
   </section>
   <!-- ゲーム画面：画像を一番上に置き、タイトルや各種ボタンはフッターへ -->
@@ -35,9 +35,24 @@
              title="クリックで次へ"><span id="text-body"></span><span
              id="page-indicator" hidden aria-hidden="true">▼</span></section>
     <nav id="command-menu" aria-label="コマンド"></nav>
+    <!-- フッター常時表示はタイトル・章タイトル・ギアボタンのみ。
+         手帳・地図などの各種UIはギアボタンで開くパネルに収納する -->
     <footer id="footer-bar">
       <div id="footer-main">
         <span id="game-title">瀬戸内の澪標</span>
+        <span id="chapter-label"></span>
+        <button id="gear-button" type="button" title="メニュー"
+                aria-label="メニューを開く" aria-expanded="false"
+                aria-controls="gear-panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+          <span id="gear-badge" hidden aria-hidden="true"></span>
+        </button>
+      </div>
+      <div id="gear-panel" hidden role="dialog" aria-label="メニュー">
+        <div id="gear-panel-header">
+          <span>メニュー</span>
+          <button id="gear-close" type="button" aria-label="メニューを閉じる">✕</button>
+        </div>
         <nav id="system-menu" aria-label="システムメニュー">
           <button id="notebook-button" type="button">手帳</button>
           <button id="map-button" type="button">地図</button>
@@ -46,16 +61,13 @@
           <button id="load-button" type="button">ロード</button>
           <button id="settings-button" type="button">設定</button>
         </nav>
-        <span id="audio-controls">
+        <div id="audio-controls">
           <button id="mute-button" type="button" aria-label="音楽のオン・オフ">♪</button>
           <input id="volume-slider" type="range" min="0" max="100" value="80"
                  aria-label="音楽の音量">
-        </span>
-      </div>
-      <div id="footer-sub">
-        <span id="chapter-label"></span>
-        <span id="system-message" role="status" aria-live="polite"></span>
-        <span id="hint">本文クリックで次へ／コマンドはクリック、または ↑↓キーで選んで Enter</span>
+        </div>
+        <div id="system-message" role="status" aria-live="polite"></div>
+        <p id="hint">本文クリックで次へ／コマンドはクリック、または ↑↓キーで選んで Enter</p>
       </div>
     </footer>
   </div>

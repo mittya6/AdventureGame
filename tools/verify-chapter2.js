@@ -25,6 +25,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -62,6 +78,7 @@ async function main() {
     }
   };
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     await finishMessage();
     const btns = page.locator("#command-menu button");
     for (let i = 0; i < await btns.count(); i += 1) {
@@ -158,13 +175,13 @@ async function main() {
 
   // 章終了直後にセーブ→次章へ進んでからロードしても、次章一択で進める
   await finishMessage();
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(200);
   check("goto chapter3 from chapter2_end", await clickCmd("神楽島へ（第3章へ）"));
   await waitText();
   check("at kagura_festival", (await game()).sceneId === "kagura_festival");
   await finishMessage();
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(350);
   check("load back to chapter2_end", (await game()).sceneId === "chapter2_end");
   await checkOnlyCommand("chapter2_end only next command after load",

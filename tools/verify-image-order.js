@@ -28,6 +28,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 // okabeMode: "delay"（4000ms遅延）/ "404"（読み込み失敗）
 let okabeMode = "delay";
 
@@ -59,6 +75,7 @@ async function main() {
   });
 
   const clickCmd = async (page, labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     const btns = page.locator("#command-menu button");
     const n = await btns.count();
     for (let i = 0; i < n; i += 1) {
@@ -104,7 +121,7 @@ async function main() {
     before.sceneId);
 
   // テキスト速度を「ゆっくり」にして、開始直後の途中表示を観測できるようにする
-  await page.click("#settings-button");
+  await openGear(page); await page.click("#settings-button");
   await page.selectOption("#settings-text-speed", "60");
   await page.click("#panel-close");
   await finishText(page);

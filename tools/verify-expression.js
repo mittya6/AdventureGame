@@ -33,6 +33,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   // データ整合: 全表情ファイルが存在し、expression指定が解決できる
   const data = JSON.parse(fs.readFileSync(
@@ -87,6 +103,7 @@ async function main() {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     const btns = page.locator("#command-menu button");
     for (let i = 0; i < await btns.count(); i += 1) {
       if ((await btns.nth(i).textContent()).includes(labelPart)) {
@@ -294,11 +311,11 @@ async function main() {
   await page.screenshot({ path: path.join(ROOT, "verify/27-expression-kazuko.png") });
 
   // セーブ→表情を変えてからロードで表情も戻る
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(200);
   await clickCmd("港へ戻る");
   await waitText();
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await waitText();
   info = await portraitInfo();
   check("ロードで表情も復元される",

@@ -26,6 +26,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -64,6 +80,7 @@ async function main() {
     }
   };
   const clickCmd = async (labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     await finishMessage();
     const btns = page.locator("#command-menu button");
     const n = await btns.count();
@@ -132,20 +149,34 @@ async function main() {
     Math.abs(boxes[0].w - boxes[2].w) <= 1,
     JSON.stringify(boxes));
 
-  // 4. 音量スライダー: 小さいノブ指定＋塗り分け変数、フッター右端
-  const slider = await page.evaluate(() => {
-    const s = document.getElementById("volume-slider");
-    const bar = document.getElementById("footer-bar").getBoundingClientRect();
-    const r = s.getBoundingClientRect();
+  // 4. フッター常時表示はタイトル・章タイトル・ギアボタンのみ（ADR-0032）
+  const footerOnly = await page.evaluate(() => {
+    const visible = (id) => {
+      const el = document.getElementById(id);
+      const r = el.getBoundingClientRect();
+      return getComputedStyle(el).display !== "none" && r.width > 0;
+    };
     return {
-      volVar: s.style.getPropertyValue("--vol"),
-      rightGap: Math.round(bar.right - r.right),
+      title: visible("game-title"),
+      chapter: visible("chapter-label"),
+      gear: visible("gear-button"),
+      gearSvg: !!document.querySelector("#gear-button svg"),
+      panelHidden: document.getElementById("gear-panel").hidden,
+      expanded: document.getElementById("gear-button")
+        .getAttribute("aria-expanded"),
+      hiddenButtons: ["notebook-button", "map-button", "backlog-button",
+        "save-button", "load-button", "settings-button", "mute-button",
+        "volume-slider", "system-message", "hint"]
+        .every((id) => !visible(id)),
     };
   });
-  check("音量スライダーがフッター右端・塗り分けあり",
-    slider.volVar !== "" && slider.rightGap <= 2, JSON.stringify(slider));
+  check("フッターはタイトル・章タイトル・ギアのみ、各種UIは非表示",
+    footerOnly.title && footerOnly.chapter && footerOnly.gear &&
+    footerOnly.gearSvg && footerOnly.panelHidden &&
+    footerOnly.expanded === "false" && footerOnly.hiddenButtons,
+    JSON.stringify(footerOnly));
 
-  // 4b. 画像が一番上、タイトル・各種ボタンはフッター（コマンドより下）
+  // 4b. 画像が一番上、フッターはコマンドより下
   const layout = await page.evaluate(() => {
     const top = (id) => document.getElementById(id).getBoundingClientRect().top;
     const bottom = (id) =>
@@ -157,17 +188,75 @@ async function main() {
       menuBottom: Math.round(bottom("command-menu")),
       footerTop: Math.round(top("footer-bar")),
       titleInFooter: !!document.querySelector("#footer-bar #game-title"),
-      buttonsInFooter: ["notebook-button", "map-button", "backlog-button",
+      chapterInFooter: !!document.querySelector("#footer-bar #chapter-label"),
+      gearInFooter: !!document.querySelector("#footer-bar #gear-button"),
+      buttonsInGearPanel: ["notebook-button", "map-button", "backlog-button",
         "save-button", "load-button", "settings-button", "mute-button",
-        "volume-slider", "chapter-label"]
-        .every((id) => document.querySelector(`#footer-bar #${id}`)),
+        "volume-slider", "system-message", "hint"]
+        .every((id) => document.querySelector(`#gear-panel #${id}`)),
     };
   });
-  check("画像が最上部・タイトルと各種ボタンはフッター",
+  check("画像が最上部・フッターはタイトルと章とギア・各種UIはギアパネル内",
     layout.sceneTop <= 10 && layout.sceneBottom <= layout.textTop &&
     layout.menuBottom <= layout.footerTop &&
-    layout.titleInFooter && layout.buttonsInFooter,
+    layout.titleInFooter && layout.chapterInFooter && layout.gearInFooter &&
+    layout.buttonsInGearPanel,
     JSON.stringify(layout));
+
+  // 4c. ギアボタンでパネルが開き、各種ボタン・音量・ガイドが見える
+  await page.click("#gear-button");
+  await page.waitForTimeout(200);
+  const gearOpen = await page.evaluate(() => {
+    const visible = (id) => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const s = document.getElementById("volume-slider");
+    const panel = document.getElementById("gear-panel").getBoundingClientRect();
+    const footer = document.getElementById("footer-bar").getBoundingClientRect();
+    return {
+      expanded: document.getElementById("gear-button")
+        .getAttribute("aria-expanded"),
+      buttonsVisible: ["notebook-button", "map-button", "backlog-button",
+        "save-button", "load-button", "settings-button", "mute-button",
+        "volume-slider", "hint"].every(visible),
+      volVar: s.style.getPropertyValue("--vol"),
+      panelAboveFooter: Math.round(panel.bottom) <= Math.round(footer.top),
+      panelRightAligned: Math.abs(panel.right - footer.right) <= 1,
+    };
+  });
+  check("ギアでパネル展開・各種UI表示・音量塗り分け・フッターの上に右寄せ",
+    gearOpen.expanded === "true" && gearOpen.buttonsVisible &&
+    gearOpen.volVar !== "" && gearOpen.panelAboveFooter &&
+    gearOpen.panelRightAligned,
+    JSON.stringify(gearOpen));
+
+  // 4d. 閉じるボタン／ギア再押下／外側クリック／Escapeで閉じる
+  await page.click("#gear-close");
+  await page.waitForTimeout(120);
+  const closedByClose = !(await page.locator("#gear-panel").isVisible());
+  await page.click("#gear-button");
+  await page.waitForTimeout(120);
+  await page.click("#gear-button");
+  await page.waitForTimeout(120);
+  const closedByGear = !(await page.locator("#gear-panel").isVisible());
+  await page.click("#gear-button");
+  await page.waitForTimeout(120);
+  await page.click("#scene-view", { position: { x: 30, y: 30 } });
+  await page.waitForTimeout(120);
+  const closedByOutside = !(await page.locator("#gear-panel").isVisible());
+  await page.click("#gear-button");
+  await page.waitForTimeout(120);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(120);
+  const closedByEscape = !(await page.locator("#gear-panel").isVisible()) &&
+    await page.evaluate(() =>
+      document.getElementById("gear-button").getAttribute("aria-expanded") ===
+        "false");
+  check("ギアパネルは閉じるボタン・ギア再押下・外側クリック・Escapeで閉じる",
+    closedByClose && closedByGear && closedByOutside && closedByEscape,
+    JSON.stringify({ closedByClose, closedByGear, closedByOutside,
+      closedByEscape }));
 
   await waitText();
   await page.screenshot({ path: path.join(ROOT, "verify/14-ui-ferry.png") });
@@ -186,7 +275,7 @@ async function main() {
   await page.screenshot({ path: path.join(ROOT, "verify/15-ui-visited.png") });
 
   // 5a. バックログ
-  await page.click("#backlog-button");
+  await openGear(page); await page.click("#backlog-button");
   await page.waitForTimeout(300);
   const backlogText = await page.locator("#panel-body").textContent();
   check("バックログに導入文とコマンドと手紙が載る",
@@ -214,7 +303,7 @@ async function main() {
     JSON.stringify(s));
 
   // 5b. セーブ→リロード→ロードで復元
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(200);
   const savedRaw = (await page.evaluate(() => window.__idbDump())).save;
   check("セーブがIndexedDBに保存", !!savedRaw &&
@@ -227,7 +316,7 @@ async function main() {
   await page.waitForTimeout(300);
   s = await game();
   check("リロード後は最初から", s.sceneId === "ferry", JSON.stringify(s.sceneId));
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(300);
   await waitText();
   s = await game();
@@ -245,10 +334,14 @@ async function main() {
     [...document.querySelectorAll("#command-menu button")]
       .some((b) => b.textContent.includes("澪の部屋")));
   check("ロード後に澪の部屋コマンドが出る", roomVisible);
+  if (await page.locator("#gear-panel").isVisible()) {
+    await page.click("#gear-close");
+    await page.waitForTimeout(120);
+  }
   await page.screenshot({ path: path.join(ROOT, "verify/17-ui-loaded.png") });
 
   // 5c. 設定: テキスト速度とBGM音量が実際に効く
-  await page.click("#settings-button");
+  await openGear(page); await page.click("#settings-button");
   await page.waitForTimeout(300);
   check("設定パネル表示", await page.locator("#panel-overlay").isVisible() &&
     await page.locator("#settings-text-speed").isVisible() &&
@@ -277,7 +370,7 @@ async function main() {
   await waitText(); // 最終ページまで送る
 
   // ゆっくり設定では表示途中で止められ、クリックで全文になる
-  await page.click("#settings-button");
+  await openGear(page); await page.click("#settings-button");
   await page.waitForTimeout(200);
   await page.selectOption("#settings-text-speed", "60");
   await page.click("#panel-close");
@@ -293,7 +386,7 @@ async function main() {
     s.textShown === s.textPageFull);
 
   // 章終了まで通し（速度を一瞬に戻す）
-  await page.click("#settings-button");
+  await openGear(page); await page.click("#settings-button");
   await page.waitForTimeout(200);
   await page.selectOption("#settings-text-speed", "0");
   await page.click("#panel-close");
@@ -324,6 +417,45 @@ async function main() {
     mobileInfo.scrollW <= mobileInfo.innerW && mobileInfo.twoCol,
     JSON.stringify(mobileInfo));
   await mobile.screenshot({ path: path.join(ROOT, "verify/19-ui-mobile.png") });
+
+  // ノートPC 1366x768: フッター通常時とギアパネル展開時の見た目
+  const laptopGear = await context.newPage();
+  await laptopGear.setViewportSize({ width: 1366, height: 768 });
+  await laptopGear.goto(url);
+  await laptopGear.waitForTimeout(600);
+  await laptopGear.click("#start-button");
+  await laptopGear.waitForTimeout(1200);
+  const laptopFit = await laptopGear.evaluate(() => ({
+    scrollH: document.documentElement.scrollHeight,
+    innerH: window.innerHeight,
+    footerBottom: Math.round(document.getElementById("footer-bar")
+      .getBoundingClientRect().bottom),
+  }));
+  check("ノートPC 1366x768 フッター通常時スクロールなし",
+    laptopFit.scrollH <= laptopFit.innerH &&
+    laptopFit.footerBottom <= laptopFit.innerH,
+    JSON.stringify(laptopFit));
+  await laptopGear.screenshot({
+    path: path.join(ROOT, "verify/51-game-laptop.png") });
+  await laptopGear.click("#gear-button");
+  await laptopGear.waitForTimeout(300);
+  const gearFit = await laptopGear.evaluate(() => {
+    const panel = document.getElementById("gear-panel").getBoundingClientRect();
+    return {
+      scrollH: document.documentElement.scrollHeight,
+      innerH: window.innerHeight,
+      panelTop: Math.round(panel.top),
+      panelBottom: Math.round(panel.bottom),
+      panelVisible: panel.width > 0 && panel.top >= 0 &&
+        panel.bottom <= window.innerHeight,
+    };
+  });
+  check("ノートPC 1366x768 ギアパネル展開時も画面内に収まる",
+    gearFit.scrollH <= gearFit.innerH && gearFit.panelVisible,
+    JSON.stringify(gearFit));
+  await laptopGear.screenshot({
+    path: path.join(ROOT, "verify/52-gear-panel-laptop.png") });
+  await laptopGear.close();
 
   // ノートPCの表示領域でスクロールなしに収まる（コマンド7つの最悪ケース含む）
   for (const [w, h, shot] of [[1366, 768, "verify/48-ui-laptop-1366x768.png"],

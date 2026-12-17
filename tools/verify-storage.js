@@ -32,6 +32,22 @@ function check(name, ok, extra) {
   if (ok) pass += 1; else fail += 1;
 }
 
+// 手帳・地図などの各種ボタンはギアパネルの中（ADR-0032）なので、
+// 押す前にギアボタンを押してパネルを開く
+async function openGear(pg) {
+  if (!(await pg.locator("#gear-panel").isVisible())) {
+    await pg.click("#gear-button");
+    await pg.waitForTimeout(120);
+  }
+}
+
+async function closeGear(pg) {
+  if (await pg.locator("#gear-panel").isVisible()) {
+    await pg.click("#gear-close");
+    await pg.waitForTimeout(120);
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
@@ -67,6 +83,7 @@ async function main() {
     }
   };
   const clickCmd = async (page, labelPart) => {
+    await closeGear(page); // パネルがコマンドを覆うので先に閉じる
     await finishMessage(page);
     const btns = page.locator("#command-menu button");
     const n = await btns.count();
@@ -98,7 +115,7 @@ async function main() {
   await finishMessage(page);
 
   // 設定: テキスト速度=一瞬、音量25%
-  await page.click("#settings-button");
+  await openGear(page); await page.click("#settings-button");
   await page.waitForTimeout(300);
   await page.selectOption("#settings-text-speed", "0");
   await page.evaluate(() => {
@@ -107,7 +124,7 @@ async function main() {
     sliderEl.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await page.click("#panel-close");
-  await page.click("#save-button");
+  await openGear(page); await page.click("#save-button");
   await page.waitForTimeout(500); // IndexedDB書き込み待ち
 
   const dump1 = await page.evaluate(() => window.__idbDump());
@@ -142,7 +159,7 @@ async function main() {
     s.sceneId === "ferry" && s.textSpeed === 0, JSON.stringify(s.sceneId));
   check("音量もIndexedDBから復元（25%）",
     Math.abs(bgmState.volume - 0.25) < 0.01, String(bgmState.volume));
-  await page.click("#load-button");
+  await openGear(page); await page.click("#load-button");
   await page.waitForTimeout(600);
   await finishMessage(page);
   s = await page.evaluate(() => window.__gameState());
@@ -183,7 +200,7 @@ async function main() {
     JSON.stringify({ textSpeed: s2.textSpeed, volume: bgm2.volume }));
   await page2.click("#start-button");
   await page2.waitForTimeout(400);
-  await page2.click("#load-button");
+  await openGear(page2); await page2.click("#load-button");
   await page2.waitForTimeout(400);
   const s2b = await page2.evaluate(() => window.__gameState());
   check("旧localStorageのセーブはロードされない",
@@ -198,7 +215,7 @@ async function main() {
   await start(page3);
   const s3 = await page3.evaluate(() => window.__gameState());
   check("IndexedDB不可でもゲームが起動する", s3.sceneId === "ferry", s3.sceneId);
-  await page3.click("#save-button");
+  await openGear(page3); await page3.click("#save-button");
   await page3.waitForTimeout(400);
   const sysMsg = await page3.evaluate(() =>
     document.getElementById("system-message").textContent);

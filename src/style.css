@@ -27,27 +27,115 @@ body {
   display: none;
 }
 
-/* フッター：タイトル・手帳・地図などの各種ボタン・音量をここへ集約 */
+/* フッター常時表示はタイトル・章タイトル・ギアボタンのみ（ADR-0032）。
+ * 手帳・地図などの各種UIはギアボタンで開くパネルに収納する */
 #footer-bar {
+  position: relative;
   border-top: 1px solid #3a4356;
   padding-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
 #footer-main {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 6px 14px;
+  min-height: 34px;
 }
 
-#footer-sub {
+/* ギアボタン（フッター右下） */
+#gear-button {
+  position: relative;
+  margin-left: auto;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  background: #1d2735;
+  color: #c7d3e2;
+  border: 1px solid #3a4356;
+  cursor: pointer;
+}
+
+#gear-button svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  transition: transform 0.25s ease;
+}
+
+#gear-button:hover,
+#gear-button[aria-expanded="true"] {
+  background: #2b3a50;
+  border-color: #c9a86a;
+  color: #fff;
+}
+
+#gear-button[aria-expanded="true"] svg {
+  transform: rotate(60deg);
+}
+
+/* システムメッセージがギアパネルの中にあるため、閉じている間に
+ * メッセージが出たらギアに小さな印を付けて気づけるようにする */
+#gear-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c9a86a;
+}
+
+#gear-badge[hidden] {
+  display: none;
+}
+
+/* ギアパネル：フッターの上に重ねて開くポップオーバー。
+ * レイアウトの高さには影響しないので、ノートPCの収まりは変わらない */
+#gear-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 14;
+  width: min(340px, calc(100vw - 32px));
+  border: 1px solid #c9a86a;
+  background: #141c27;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  padding: 10px 12px 12px;
+}
+
+#gear-panel[hidden] {
+  display: none;
+}
+
+#gear-panel-header {
   display: flex;
-  align-items: baseline;
-  gap: 6px 14px;
-  min-height: 1.2em;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+  letter-spacing: 0.25em;
+  color: #d8c493;
+}
+
+#gear-close {
+  font: inherit;
+  background: #1d2735;
+  color: #e8e4d8;
+  border: 1px solid #3a4356;
+  width: 30px;
+  height: 26px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+#gear-close:hover {
+  background: #2b3a50;
+  border-color: #c9a86a;
+  color: #fff;
 }
 
 #game-title {
@@ -63,21 +151,21 @@ body {
   white-space: nowrap;
 }
 
-/* システムメニュー（ログ／セーブ／ロード／設定） */
+/* システムメニュー（手帳／地図／ログ／セーブ／ロード／設定）：ギアパネル内 */
 #system-menu {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
 }
 
 #system-menu button {
   font: inherit;
-  font-size: 11.5px;
+  font-size: 13px;
   letter-spacing: 0.08em;
   background: #1d2735;
   color: #c7d3e2;
   border: 1px solid #3a4356;
-  padding: 4px 7px;
+  padding: 8px 4px;
   cursor: pointer;
 }
 
@@ -88,11 +176,10 @@ body {
 }
 
 #system-message {
-  /* 証拠入手メッセージ等でフッターの高さが変わらないよう1行固定 */
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 1.2em;
+  /* ギアパネル内。メッセージの有無でパネルの高さが変わらないよう1行固定 */
+  min-height: 1.2em;
   line-height: 1.2;
+  margin-top: 10px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -307,23 +394,25 @@ body {
   color: #8b9bb2;
 }
 
+/* 操作ガイドはギアパネル内（狭い画面でも折り返して表示） */
 #hint {
   font-size: 12px;
   color: #b3c2d4;
-  text-align: right;
-  white-space: nowrap;
+  margin: 8px 0 0;
+  line-height: 1.6;
 }
 
-/* 狭い画面では操作ガイドを落として章名とメッセージを優先する */
-@media (max-width: 640px) {
-  #hint { display: none; }
-}
-
-/* 音楽コントロール（フッター右端） */
+/* 音楽コントロール（ギアパネル内） */
 #audio-controls {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#audio-controls #volume-slider {
+  flex: 1 1 auto;
+  width: auto;
 }
 
 #mute-button {
@@ -589,11 +678,8 @@ input[type="range"].volume-range::-moz-range-thumb {
     padding: 10px;
     letter-spacing: 0.03em;
   }
-  #volume-slider { width: 56px; }
-  /* フッターが3段にならないよう、スマホではボタン類を詰める */
-  #footer-main { gap: 4px 8px; }
-  #system-menu { gap: 3px; }
-  #system-menu button { font-size: 11px; padding: 3px 5px; }
+  #footer-main { gap: 4px 10px; }
+  #chapter-label { font-size: 11.5px; }
   #opening-card { padding: 34px 22px; }
 }
 

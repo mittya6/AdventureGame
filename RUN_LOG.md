@@ -350,3 +350,11 @@
 - 変更：index.html、src/style.css、src/engine.js、tools/verify-ui.js（フッター常時表示・ギア開閉・1366×768通常時／展開時のチェック追加、32→36 PASS。スクリーンショット verify/51-game-laptop.png 更新・52-gear-panel-laptop.png 新規）、各種ボタンを押す既存verify 8本（brushup／chapter2／expression／image-order／music／staged-background／storage／text-paging。押す前にギアを開く・コマンド前に閉じる形に更新）、adr/0032＋索引。verify/48・49も再生成。
 - 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 56／storage 20／text-paging 32／ui 36）。1366×768でフッター下端631px（通常時、コマンド7つ最悪ケースでも678px）、ギアパネル展開時もパネル全体が画面内（上端336px〜下端583px）でスクロールなし。人物中央・176%ズーム、章末次章一択（ADR-0021）、IndexedDBのみ（ADR-0030）、オープニング画面は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-17 オープニング高さと音量スライダー修正（ADR-0033）
+
+- 背景：安田指摘3点。①オープニング画面が大きいのでUI含めたゲーム画面の縦幅に合わせる。②音量スライダーのつまみとオレンジ色のバーが左右逆なので、オレンジのバーを左へ。③ミュート時はつまみも一番左へ、アイコンは×ではなく音符に／がついた形へ。
+- 実装：オープニング高さを画面いっぱい（1366×768で748px）からゲーム画面全体（623px）と同高へ。CSSは情景高さを `--scene-h` で共有した概算を初期値とし、シナリオ読み込み後に `syncOpeningHeight()` がゲーム画面を実測してぴったり合わせる（リサイズ・フォント読み込み時も再同期。スマホのコマンド折り返しでも一致）。横幅1080px上限は従来どおり。スライダーのトラックを `linear-gradient(to left, ...)` から `to right` に修正し、金色バーは左側・つまみより右は灰色（設定パネルの音量も同時修正）。ミュート中はスライダー表示値を0にしてつまみを左端に置き、`bgm.volume` は保持するので解除で元の音量・位置に復帰。ミュートアイコンは音符SVG＋ミュート時のみ斜線（／）、`aria-pressed` 付き。
+- 変更：index.html、src/style.css、src/engine.js、tools/verify-ui.js（オープニング高さ一致・スライダー向き・ミュート表示のチェック追加、36→41 PASS。スクリーンショット verify/50 再生成・52 更新・53-gear-panel-muted-laptop.png 新規）、tools/verify-music.js（ミュート表示チェック追加、22→24 PASS）、adr/0033＋索引。
+- 検証：1366×768／1920×1080／390×844／1366×660でオープニングとゲーム画面の下端一致を実測。全verify PASS／FAIL 0（詳細はADR-0033）。人物中央・176%ズーム、章末次章一択（ADR-0021）、IndexedDBのみ（ADR-0030）、ギアパネル（ADR-0032）は不変。
+- push・デプロイは未実施（安田の確認待ち）。

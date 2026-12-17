@@ -62,7 +62,15 @@
           <button id="settings-button" type="button">設定</button>
         </nav>
         <div id="audio-controls">
-          <button id="mute-button" type="button" aria-label="音楽のオン・オフ">♪</button>
+          <button id="mute-button" type="button" aria-label="音楽のオン・オフ"
+                  aria-pressed="false" title="音楽のオン・オフ">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <ellipse cx="8" cy="17.5" rx="3.4" ry="2.5"
+                       transform="rotate(-18 8 17.5)"/>
+              <path class="mute-note-line" d="M11.4 17.5 V4.8 q4.2 0.8 4.8 4.6 q-2.1-2.3-4.8-2.5"/>
+              <line class="mute-slash" x1="4" y1="20.5" x2="20" y2="3.5"/>
+            </svg>
+          </button>
           <input id="volume-slider" type="range" min="0" max="100" value="80"
                  aria-label="音楽の音量">
         </div>

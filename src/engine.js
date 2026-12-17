@@ -237,8 +237,11 @@ function saveAudioSettings() {
 
 function paintVolumeSlider(slider) {
   if (!slider) return;
-  slider.value = String(Math.round(bgm.volume * 100));
-  slider.style.setProperty("--vol", `${Math.round(bgm.volume * 100)}%`);
+  // ミュート中はつまみも一番左（0）に置く。bgm.volume 自体は保持するので、
+  // ミュートを解除すれば元の音量・つまみ位置に戻る
+  const shown = bgm.muted ? 0 : Math.round(bgm.volume * 100);
+  slider.value = String(shown);
+  slider.style.setProperty("--vol", `${shown}%`);
 }
 
 /* 環境音（波・祭り・室内など）と効果音。音量・ミュートはBGMと連動し、
@@ -283,8 +286,9 @@ function applyVolume() {
   clearInterval(bgm.fadeTimer); // 進行中のフェードに上書きされないように
   bgm.player.volume = bgm.muted ? 0 : bgm.volume;
   ambience.player.volume = ambienceVolume();
-  el.muteButton.textContent = bgm.muted ? "✕" : "♪";
+  // アイコンは音符SVG。ミュート時はCSSで斜線（／）が付く
   el.muteButton.classList.toggle("muted", bgm.muted);
+  el.muteButton.setAttribute("aria-pressed", String(bgm.muted));
   paintVolumeSlider(el.volumeSlider);
   paintVolumeSlider(document.getElementById("settings-volume"));
 }
@@ -1551,6 +1555,31 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+/* オープニング画面の高さを、UI含めたゲーム画面全体の高さに合わせる。
+ * ゲーム画面は開始まで hidden だが、最初のシーン（コマンド含む）は
+ * boot() で描画済みなので、一瞬だけ表示状態にして実測する
+ * （同一タスク内の切り替えなので画面には出ない）。
+ * CSS側の概算だけだと、コマンドの折り返しやフォント差でずれるため。 */
+function syncOpeningHeight() {
+  if (el.opening.hidden) return;
+  const wasHidden = el.gameScreen.hidden;
+  if (wasHidden) {
+    el.gameScreen.style.visibility = "hidden";
+    el.gameScreen.hidden = false;
+  }
+  const height = el.gameScreen.getBoundingClientRect().height;
+  if (wasHidden) {
+    el.gameScreen.hidden = true;
+    el.gameScreen.style.visibility = "";
+  }
+  if (height > 0) el.opening.style.height = `${height}px`;
+}
+
+window.addEventListener("resize", syncOpeningHeight);
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(syncOpeningHeight);
+}
+
 async function boot() {
   // 設定・音量のIndexedDB側の値を、最初の表示前に反映する
   await hydrateStorage();
@@ -1572,6 +1601,7 @@ async function boot() {
   // オープニング画面表示中に全画像を先読みし、切替時の待ちをなくす
   preloadAllImages(state.data);
   enterScene(state.data.startScene);
+  syncOpeningHeight();
   el.startButton.focus();
 }
 

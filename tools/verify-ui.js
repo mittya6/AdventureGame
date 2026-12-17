@@ -112,11 +112,19 @@ async function main() {
   check("最初はオープニング画面のみ表示",
     await page.locator("#opening-screen").isVisible() &&
     !(await page.locator("#game-screen").isVisible()));
+  const openingH = await page.evaluate(() =>
+    document.getElementById("opening-screen").getBoundingClientRect().height);
   await page.click("#start-button");
   await page.waitForTimeout(400);
   check("はじめるでゲーム画面へ切り替わる",
     !(await page.locator("#opening-screen").isVisible()) &&
     await page.locator("#game-screen").isVisible());
+  // オープニングの高さはUI含めたゲーム画面全体と揃える（ADR-0033）
+  const gameH = await page.evaluate(() =>
+    document.getElementById("game-screen").getBoundingClientRect().height);
+  check("オープニング高さ＝ゲーム画面全体の高さ",
+    Math.abs(openingH - gameH) <= 1,
+    JSON.stringify({ openingH: Math.round(openingH), gameH: Math.round(gameH) }));
 
   // 1. シーンタイトルの座布団
   const placeStyle = await page.evaluate(() => {
@@ -230,6 +238,28 @@ async function main() {
     gearOpen.volVar !== "" && gearOpen.panelAboveFooter &&
     gearOpen.panelRightAligned,
     JSON.stringify(gearOpen));
+
+  // 4c2. 音量スライダーは左が小さい・右が大きい（金色バーは左側、ADR-0033）
+  const sliderDir = await page.evaluate(() => {
+    const s = document.getElementById("volume-slider");
+    // 擬似要素の計算スタイルは取れないので、スタイルシートのルールを見る
+    let rule = "";
+    for (const sheet of document.styleSheets) {
+      for (const r of sheet.cssRules) {
+        if (r.selectorText &&
+            r.selectorText.includes("::-webkit-slider-runnable-track")) {
+          rule = r.cssText;
+        }
+      }
+    }
+    return { value: s.value, volVar: s.style.getPropertyValue("--vol"),
+      rule };
+  });
+  check("音量スライダーの金色バーは左側（to right）",
+    sliderDir.rule.includes("linear-gradient(to right") &&
+    !sliderDir.rule.includes("to left") &&
+    sliderDir.volVar === `${sliderDir.value}%`,
+    JSON.stringify(sliderDir));
 
   // 4d. 閉じるボタン／ギア再押下／外側クリック／Escapeで閉じる
   await page.click("#gear-close");
@@ -423,6 +453,15 @@ async function main() {
   await laptopGear.setViewportSize({ width: 1366, height: 768 });
   await laptopGear.goto(url);
   await laptopGear.waitForTimeout(600);
+  const laptopOpening = await laptopGear.evaluate(() => {
+    const r = document.getElementById("opening-screen")
+      .getBoundingClientRect();
+    return { h: Math.round(r.height), bottom: Math.round(r.bottom),
+      scrollH: document.documentElement.scrollHeight,
+      innerH: window.innerHeight };
+  });
+  await laptopGear.screenshot({
+    path: path.join(ROOT, "verify/50-opening-laptop.png") });
   await laptopGear.click("#start-button");
   await laptopGear.waitForTimeout(1200);
   const laptopFit = await laptopGear.evaluate(() => ({
@@ -435,6 +474,10 @@ async function main() {
     laptopFit.scrollH <= laptopFit.innerH &&
     laptopFit.footerBottom <= laptopFit.innerH,
     JSON.stringify(laptopFit));
+  check("ノートPC 1366x768 オープニング高さ＝ゲーム画面・スクロールなし",
+    Math.abs(laptopOpening.bottom - laptopFit.footerBottom) <= 1 &&
+    laptopOpening.scrollH <= laptopOpening.innerH,
+    JSON.stringify({ laptopOpening, footerBottom: laptopFit.footerBottom }));
   await laptopGear.screenshot({
     path: path.join(ROOT, "verify/51-game-laptop.png") });
   await laptopGear.click("#gear-button");
@@ -455,6 +498,59 @@ async function main() {
     JSON.stringify(gearFit));
   await laptopGear.screenshot({
     path: path.join(ROOT, "verify/52-gear-panel-laptop.png") });
+
+  // ミュート時はつまみが一番左・音符に斜線、解除で元の音量に戻る（ADR-0033）
+  const volBeforeMute = await laptopGear.evaluate(() =>
+    document.getElementById("volume-slider").value);
+  await laptopGear.click("#mute-button");
+  await laptopGear.waitForTimeout(200);
+  const mutedInfo = await laptopGear.evaluate(() => {
+    const s = document.getElementById("volume-slider");
+    const btn = document.getElementById("mute-button");
+    const slash = btn.querySelector(".mute-slash");
+    return {
+      sliderValue: s.value,
+      volVar: s.style.getPropertyValue("--vol"),
+      slashVisible: !!slash &&
+        getComputedStyle(slash).display !== "none",
+      hasNoteSvg: !!btn.querySelector("svg"),
+      hasCross: btn.textContent.includes("✕"),
+      pressed: btn.getAttribute("aria-pressed"),
+      bgm: window.__bgmState(),
+    };
+  });
+  check("ミュート時はつまみ左端・音符に斜線・元の音量は保持",
+    mutedInfo.sliderValue === "0" && mutedInfo.volVar === "0%" &&
+    mutedInfo.slashVisible && mutedInfo.hasNoteSvg && !mutedInfo.hasCross &&
+    mutedInfo.pressed === "true" && mutedInfo.bgm.muted &&
+    mutedInfo.bgm.playerVolume === 0 &&
+    Math.abs(mutedInfo.bgm.volume - Number(volBeforeMute) / 100) < 0.01,
+    JSON.stringify(mutedInfo));
+  await laptopGear.screenshot({
+    path: path.join(ROOT, "verify/53-gear-panel-muted-laptop.png") });
+  await laptopGear.click("#mute-button");
+  await laptopGear.waitForTimeout(200);
+  const unmutedInfo = await laptopGear.evaluate(() => {
+    const s = document.getElementById("volume-slider");
+    const btn = document.getElementById("mute-button");
+    const slash = btn.querySelector(".mute-slash");
+    return {
+      sliderValue: s.value,
+      volVar: s.style.getPropertyValue("--vol"),
+      slashVisible: !!slash &&
+        getComputedStyle(slash).display !== "none",
+      pressed: btn.getAttribute("aria-pressed"),
+      bgm: window.__bgmState(),
+    };
+  });
+  check("ミュート解除でつまみと音量が元に戻る・斜線は消える",
+    unmutedInfo.sliderValue === volBeforeMute &&
+    unmutedInfo.volVar === `${volBeforeMute}%` &&
+    !unmutedInfo.slashVisible && unmutedInfo.pressed === "false" &&
+    !unmutedInfo.bgm.muted &&
+    Math.abs(unmutedInfo.bgm.playerVolume -
+      Number(volBeforeMute) / 100) < 0.01,
+    JSON.stringify(unmutedInfo));
   await laptopGear.close();
 
   // ノートPCの表示領域でスクロールなしに収まる（コマンド7つの最悪ケース含む）

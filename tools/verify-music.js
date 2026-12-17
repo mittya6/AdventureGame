@@ -145,7 +145,39 @@ async function main() {
   s = await bgm();
   check("ミュートで音量0・再生継続", s.muted && s.playerVolume === 0 && !s.paused,
     JSON.stringify(s));
+  // ミュート時はつまみが一番左・音符に斜線（✕ではない）、音量自体は保持
+  const mutedUi = await page.evaluate(() => {
+    const slider = document.getElementById("volume-slider");
+    const btn = document.getElementById("mute-button");
+    const slash = btn.querySelector(".mute-slash");
+    return {
+      sliderValue: slider.value,
+      volVar: slider.style.getPropertyValue("--vol"),
+      slashVisible: !!slash && getComputedStyle(slash).display !== "none",
+      hasCross: btn.textContent.includes("✕"),
+    };
+  });
+  check("ミュート時はつまみ左端・音符に斜線・元の音量80%保持",
+    mutedUi.sliderValue === "0" && mutedUi.volVar === "0%" &&
+    mutedUi.slashVisible && !mutedUi.hasCross &&
+    Math.abs(s.volume - 0.8) < 0.01,
+    JSON.stringify(mutedUi));
   await openGear(page); await page.click("#mute-button");
+  await page.waitForTimeout(200);
+  const unmutedUi = await page.evaluate(() => {
+    const slider = document.getElementById("volume-slider");
+    const btn = document.getElementById("mute-button");
+    const slash = btn.querySelector(".mute-slash");
+    return {
+      sliderValue: slider.value,
+      slashVisible: !!slash && getComputedStyle(slash).display !== "none",
+    };
+  });
+  s = await bgm();
+  check("ミュート解除でつまみ80%・音量復帰・斜線なし",
+    unmutedUi.sliderValue === "80" && !unmutedUi.slashVisible &&
+    !s.muted && Math.abs(s.playerVolume - 0.8) < 0.01,
+    JSON.stringify(unmutedUi));
   await page.evaluate(() => {
     const slider = document.getElementById("volume-slider");
     slider.value = "30";

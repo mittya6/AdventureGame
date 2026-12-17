@@ -12,6 +12,8 @@ body {
 
 #game {
   width: min(760px, 100%);
+  /* 情景高さはオープニング画面の高さ計算（下記）と共有する */
+  --scene-h: clamp(210px, 37vh, 300px);
 }
 
 /* ゲーム画面：画像→本文→コマンド→フッターの順。
@@ -191,7 +193,7 @@ body {
 /* 情景：CSSグラデーションで空と海を表現する（画像がない場面のフォールバック） */
 #scene-view {
   position: relative;
-  height: clamp(210px, 37vh, 300px);
+  height: var(--scene-h);
   border: 1px solid #3a4356;
   overflow: hidden;
 }
@@ -424,10 +426,39 @@ body {
   height: 26px;
   cursor: pointer;
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* 音符アイコン。ミュート時は音符に斜線（／）が付く（✕は使わない） */
+#mute-button svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+#mute-button .mute-note-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+#mute-button .mute-slash {
+  display: none;
+  stroke: #d98c6a;
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 
 #mute-button.muted {
   color: #71839a;
+}
+
+#mute-button.muted .mute-slash {
+  display: block;
 }
 
 /* 音量スライダー：小さいノブ＋塗り分けで現在位置が分かる形 */
@@ -446,7 +477,9 @@ input[type="range"].volume-range,
 input[type="range"].volume-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to left,
+  /* 通常のスライダーと同じ向き：左が小さい・右が大きい。
+   * 金色（オレンジ）の充填バーは左側、つまみより右は灰色 */
+  background: linear-gradient(to right,
     #c9a86a 0%, #c9a86a var(--vol),
     #3a4356 var(--vol), #3a4356 100%);
 }
@@ -487,13 +520,18 @@ input[type="range"].volume-range::-moz-range-thumb {
 }
 
 /* オープニング画面：モーダルではなく、最初にこれだけを表示する
- * （音楽の再生解禁は「はじめる」クリックが兼ねる） */
+ * （音楽の再生解禁は「はじめる」クリックが兼ねる）。
+ * 高さはUI含めたゲーム画面全体（情景＋本文＋コマンド＋フッター＋間隔）
+ * と揃える。ここは起動直後の概算（情景＋本文141.2＋コマンド3行133＋
+ * フッター41＋間隔24）で、シナリオ読み込み後は engine.js の
+ * syncOpeningHeight() がゲーム画面の実測値にぴったり合わせる
+ * （コマンドの折り返し等で実高さが変わる環境でも一致させるため） */
 #opening-screen {
   /* ゲーム本編の760px列より広く取り、タイトル画面らしく見せる */
   width: min(1080px, calc(100vw - 32px));
   margin-left: 50%;
   transform: translateX(-50%);
-  min-height: calc(100dvh - 20px);
+  height: calc(var(--scene-h) + 339.2px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -660,9 +698,11 @@ input[type="range"].volume-range::-moz-range-thumb {
 
 @media (max-width: 560px) {
   body { padding: 8px; }
+  #game { --scene-h: clamp(190px, 30vh, 232px); }
   #game-title { font-size: 16px; letter-spacing: 0.2em; }
-  #scene-view { height: clamp(190px, 30vh, 232px); }
-  #opening-screen { min-height: calc(100dvh - 16px); }
+  /* 概算：情景＋本文132＋コマンド（折り返し込み）182＋フッター41＋間隔24。
+   * 実測への一致は syncOpeningHeight() が行う */
+  #opening-screen { height: calc(var(--scene-h) + 379px); }
   #opening-title { font-size: 30px; }
   /* スマホでもデスクトップと同じ顔ズーム（176%／下へ89%）にする。
    * 場所ラベルは人物より手前に描かれるので文字は読める */

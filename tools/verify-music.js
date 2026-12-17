@@ -80,10 +80,12 @@ async function main() {
 
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForTimeout(600);
-  check("開始オーバーレイ表示", await page.locator("#start-overlay").isVisible());
+  check("オープニング画面表示・ゲーム画面は隠れている",
+    await page.locator("#opening-screen").isVisible() &&
+    !(await page.locator("#game-screen").isVisible()));
   let s = await bgm();
   check("開始前は未再生・title予定", s.paused && s.desired === "title", JSON.stringify(s));
-  await page.screenshot({ path: path.join(ROOT, "verify/10-start-overlay.png") });
+  await page.screenshot({ path: path.join(ROOT, "verify/10-opening.png") });
 
   await page.click("#start-button");
   await page.waitForTimeout(900);

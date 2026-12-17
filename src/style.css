@@ -7,38 +7,60 @@ body {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
   display: flex;
   justify-content: center;
-  padding: 16px;
+  padding: 8px 16px;
 }
 
 #game {
   width: min(760px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
-#title-bar {
+/* ゲーム画面：画像→本文→コマンド→フッターの順。
+ * ノートPCの表示領域（高さ768px前後、ブラウザ枠を引くと約660px）でも
+ * スクロールなしに収まるよう、情景の高さは画面高さに追従させる */
+#game-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#game-screen[hidden] {
+  display: none;
+}
+
+/* フッター：タイトル・手帳・地図などの各種ボタン・音量をここへ集約 */
+#footer-bar {
+  border-top: 1px solid #3a4356;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#footer-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  border-bottom: 1px solid #3a4356;
-  padding-bottom: 6px;
+}
+
+#footer-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 14px;
+  min-height: 1.2em;
 }
 
 #game-title {
-  font-size: 22px;
-  letter-spacing: 0.35em;
+  font-size: 18px;
+  letter-spacing: 0.3em;
+  white-space: nowrap;
 }
 
 #chapter-label {
-  font-size: 13px;
+  font-size: 12.5px;
   color: #9fb0c3;
-  letter-spacing: 0.1em;
-  /* 手帳・地図ボタン追加でヘッダーが折り返し、章名の長さで
-   * 高さが変わって本文位置がずれるため、章名は常に2行目に置く */
-  flex-basis: 100%;
-  order: 3;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 /* システムメニュー（ログ／セーブ／ロード／設定） */
@@ -66,21 +88,23 @@ body {
 }
 
 #system-message {
-  /* 証拠入手メッセージ等で高さが変わり本文位置がずれないよう固定 */
+  /* 証拠入手メッセージ等でフッターの高さが変わらないよう1行固定 */
+  flex: 1 1 auto;
+  min-width: 0;
   height: 1.2em;
   line-height: 1.2;
   overflow: hidden;
   white-space: nowrap;
-  font-size: 13px;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
   color: #d8c493;
   letter-spacing: 0.08em;
-  text-align: right;
 }
 
 /* 情景：CSSグラデーションで空と海を表現する（画像がない場面のフォールバック） */
 #scene-view {
   position: relative;
-  height: 300px;
+  height: clamp(210px, 37vh, 300px);
   border: 1px solid #3a4356;
   overflow: hidden;
 }
@@ -179,12 +203,12 @@ body {
  * 右側の余白はページ送りインジケータ（▼）の置き場所。 */
 #text-window {
   position: relative;
-  height: calc(1.9em * 4 + 30px);
+  height: calc(1.8em * 4 + 26px); /* 4行＋上下余白24＋枠線2 */
   overflow: hidden;
   background: #171e29;
   border: 1px solid #3a4356;
-  padding: 14px 32px 14px 18px;
-  line-height: 1.9;
+  padding: 12px 32px 12px 18px;
+  line-height: 1.8;
   font-size: 16px;
   white-space: pre-wrap;
   cursor: pointer;
@@ -233,7 +257,7 @@ body {
   background: #1d2735;
   color: #e8e4d8;
   border: 1px solid #3a4356;
-  padding: 10px 14px;
+  padding: 8px 14px;
   cursor: pointer;
   letter-spacing: 0.08em;
 }
@@ -284,12 +308,18 @@ body {
 }
 
 #hint {
-  font-size: 12.5px;
+  font-size: 12px;
   color: #b3c2d4;
   text-align: right;
+  white-space: nowrap;
 }
 
-/* 音楽コントロール（ヘッダー右端） */
+/* 狭い画面では操作ガイドを落として章名とメッセージを優先する */
+@media (max-width: 640px) {
+  #hint { display: none; }
+}
+
+/* 音楽コントロール（フッター右端） */
 #audio-controls {
   display: inline-flex;
   align-items: center;
@@ -367,40 +397,48 @@ input[type="range"].volume-range::-moz-range-thumb {
   border: 1px solid #c9a86a;
 }
 
-/* 開始オーバーレイ（音楽の再生解禁を兼ねる） */
-#start-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(8, 12, 18, 0.88);
+/* オープニング画面：モーダルではなく、最初にこれだけを表示する
+ * （音楽の再生解禁は「はじめる」クリックが兼ねる） */
+#opening-screen {
+  /* ゲーム本編の760px列より広く取り、タイトル画面らしく見せる */
+  width: min(1080px, calc(100vw - 32px));
+  margin-left: 50%;
+  transform: translateX(-50%);
+  min-height: calc(100dvh - 20px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 20;
+  border: 1px solid #3a4356;
+  background:
+    linear-gradient(rgba(8, 12, 18, 0.42), rgba(8, 12, 18, 0.72)),
+    url("../img/scene/ferry.png") center / cover no-repeat;
 }
 
-#start-overlay[hidden] {
+#opening-screen[hidden] {
   display: none;
 }
 
-#start-card {
+#opening-card {
   text-align: center;
-  padding: 40px 48px;
-  border: 1px solid #3a4356;
-  background: #141c27;
+  padding: 44px 52px;
+  border: 1px solid rgba(201, 168, 106, 0.65);
+  background: rgba(16, 22, 32, 0.78);
 }
 
-#start-title {
-  font-size: 34px;
+#opening-title {
+  font-size: 38px;
   letter-spacing: 0.4em;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   text-indent: 0.4em;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
 }
 
-#start-sub {
-  color: #9fb0c3;
+#opening-sub {
+  color: #c7d3e2;
   font-size: 14px;
   letter-spacing: 0.1em;
-  margin: 0 0 28px;
+  margin: 0 0 30px;
 }
 
 #start-button {
@@ -419,8 +457,8 @@ input[type="range"].volume-range::-moz-range-thumb {
   background: #36496a;
 }
 
-#start-note {
-  color: #93a5ba;
+#opening-note {
+  color: #b3c2d4;
   font-size: 12px;
   margin: 18px 0 0;
 }
@@ -455,7 +493,7 @@ input[type="range"].volume-range::-moz-range-thumb {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid #3a4356;
-  padding: 10px 16px;
+  padding: 8px 16px;
 }
 
 #panel-title {
@@ -532,26 +570,31 @@ input[type="range"].volume-range::-moz-range-thumb {
 }
 
 @media (max-width: 560px) {
-  body { padding: 10px; }
-  #game-title { font-size: 18px; letter-spacing: 0.22em; }
-  #chapter-label { flex-basis: 100%; order: 3; }
-  #scene-view { height: 232px; }
+  body { padding: 8px; }
+  #game-title { font-size: 16px; letter-spacing: 0.2em; }
+  #scene-view { height: clamp(190px, 30vh, 232px); }
+  #opening-screen { min-height: calc(100dvh - 16px); }
+  #opening-title { font-size: 30px; }
   /* スマホでもデスクトップと同じ顔ズーム（176%／下へ89%）にする。
    * 場所ラベルは人物より手前に描かれるので文字は読める */
   #portrait-box { height: 176%; bottom: -89%; }
   #place-label { font-size: 15px; }
   #text-window {
     font-size: 15px;
-    height: calc(1.9em * 4 + 26px);
-    padding: 12px 28px 12px 14px;
+    height: calc(1.8em * 4 + 24px);
+    padding: 11px 28px 11px 14px;
   }
   #command-menu button {
     font-size: 14px;
     padding: 10px;
     letter-spacing: 0.03em;
   }
-  #volume-slider { width: 64px; }
-  #start-card { padding: 32px 22px; }
+  #volume-slider { width: 56px; }
+  /* フッターが3段にならないよう、スマホではボタン類を詰める */
+  #footer-main { gap: 4px 8px; }
+  #system-menu { gap: 3px; }
+  #system-menu button { font-size: 11px; padding: 3px 5px; }
+  #opening-card { padding: 34px 22px; }
 }
 
 /* ---- ブラッシュアップ（ADR-0029）: 背景の動き・手帳・地図 ---- */

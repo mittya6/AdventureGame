@@ -334,3 +334,11 @@
 - 検証更新：`tools/verify-storage.js` をIndexedDBのみ前提に書き換え（20 PASS。localStorageに書かれないこと・リロード復元・旧localStorageデータが読まれないこと・IndexedDB不可でも起動すること）。`verify-ui.js`・`verify-music.js`・`verify-text-paging.js` の保存確認もIndexedDB前提に更新。
 - 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 56／storage 20／text-paging 32／ui 27）。PLiCy zip再ビルドPASS（60ファイル・22.41MiB、/tmpに生成のみ）、展開版でverify-storage 20 PASS。
 - push・デプロイ・PLiCyアップロードは未実施。
+
+## 2026-12-17 オープニング画面化とフッター集約（ADR-0031）
+
+- 背景：安田指摘2点。①開始がモーダル表示になっているので、オープニング画面として一番最初に表示してほしい。②ノートPCでUIが画面の下に隠れるので、ヘッダーのタイトルや手帳・地図などの各種ボタンをフッターへ移動させ、画像が一番上に来るようにしてほしい。
+- 実装：開始オーバーレイを廃止し、フェリー情景画を背景にしたオープニング画面（`#opening-screen`、タイトル・サブタイトル・「はじめる」・音楽注意書き）を最初に単独表示。ゲーム画面（`#game-screen`）は開始まで非表示で、「はじめる」で切り替え（音楽解禁は従来どおり）。シナリオ読み込み失敗時はゲーム画面を出してエラーを表示。ゲーム画面は情景→本文→コマンド→フッターの順にし、タイトル・章名・手帳・地図・ログ・セーブ・ロード・設定・ミュート・音量・システムメッセージ・操作ガイドをフッターへ集約（ヘッダー廃止）。情景高さは300px固定から `clamp(210px, 37vh, 300px)`（スマホ `clamp(190px, 30vh, 232px)`）へ。本文枠は4行固定のまま行高・余白を詰めた（枠線分を含め4行ちょうど収まる高さに調整）。640px以下では操作ガイド非表示。
+- 変更：index.html、src/style.css、src/engine.js（オープニング⇔ゲーム画面の切り替えのみ）、tools/verify-ui.js（オープニング表示・フッター集約・ノートPC収まりのチェック追加、32 PASS）、tools/verify-music.js（オープニング確認に更新）、adr/0031＋索引、verify/10-opening.png（旧10-start-overlay.pngは削除）・48/49（ノートPC収まり、コマンド7つ複製の最悪ケース）・50/51（1366×768のオープニング／ゲーム画面）。
+- 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 22／staged-background 57／storage 20／text-paging 32／ui 32）。1366×768・1920×1080・1366×660（ブラウザ枠想定）でコマンド7つでもスクロールなし、フッター下端は768px高で694px。人物中央・顔やや上・176%ズーム、章末次章一択（ADR-0021）、IndexedDBのみ（ADR-0030）は不変。390×667の小さいスマホではコマンド7つ時に下がはみ出す（従来も同様の制約）。
+- push・デプロイは未実施（安田の確認待ち）。

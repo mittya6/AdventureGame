@@ -91,8 +91,15 @@ async function main() {
 
   await page.goto(url);
   await page.waitForTimeout(600);
+  // 0. 最初はオープニング画面だけ（モーダルではなくタイトル画面）
+  check("最初はオープニング画面のみ表示",
+    await page.locator("#opening-screen").isVisible() &&
+    !(await page.locator("#game-screen").isVisible()));
   await page.click("#start-button");
   await page.waitForTimeout(400);
+  check("はじめるでゲーム画面へ切り替わる",
+    !(await page.locator("#opening-screen").isVisible()) &&
+    await page.locator("#game-screen").isVisible());
 
   // 1. シーンタイトルの座布団
   const placeStyle = await page.evaluate(() => {
@@ -125,18 +132,42 @@ async function main() {
     Math.abs(boxes[0].w - boxes[2].w) <= 1,
     JSON.stringify(boxes));
 
-  // 4. 音量スライダー: 小さいノブ指定＋塗り分け変数、ヘッダー右端
+  // 4. 音量スライダー: 小さいノブ指定＋塗り分け変数、フッター右端
   const slider = await page.evaluate(() => {
     const s = document.getElementById("volume-slider");
-    const bar = document.getElementById("title-bar").getBoundingClientRect();
+    const bar = document.getElementById("footer-bar").getBoundingClientRect();
     const r = s.getBoundingClientRect();
     return {
       volVar: s.style.getPropertyValue("--vol"),
       rightGap: Math.round(bar.right - r.right),
     };
   });
-  check("音量スライダーが右端・塗り分けあり",
+  check("音量スライダーがフッター右端・塗り分けあり",
     slider.volVar !== "" && slider.rightGap <= 2, JSON.stringify(slider));
+
+  // 4b. 画像が一番上、タイトル・各種ボタンはフッター（コマンドより下）
+  const layout = await page.evaluate(() => {
+    const top = (id) => document.getElementById(id).getBoundingClientRect().top;
+    const bottom = (id) =>
+      document.getElementById(id).getBoundingClientRect().bottom;
+    return {
+      sceneTop: Math.round(top("scene-view")),
+      sceneBottom: Math.round(bottom("scene-view")),
+      textTop: Math.round(top("text-window")),
+      menuBottom: Math.round(bottom("command-menu")),
+      footerTop: Math.round(top("footer-bar")),
+      titleInFooter: !!document.querySelector("#footer-bar #game-title"),
+      buttonsInFooter: ["notebook-button", "map-button", "backlog-button",
+        "save-button", "load-button", "settings-button", "mute-button",
+        "volume-slider", "chapter-label"]
+        .every((id) => document.querySelector(`#footer-bar #${id}`)),
+    };
+  });
+  check("画像が最上部・タイトルと各種ボタンはフッター",
+    layout.sceneTop <= 10 && layout.sceneBottom <= layout.textTop &&
+    layout.menuBottom <= layout.footerTop &&
+    layout.titleInFooter && layout.buttonsInFooter,
+    JSON.stringify(layout));
 
   await waitText();
   await page.screenshot({ path: path.join(ROOT, "verify/14-ui-ferry.png") });
@@ -293,6 +324,37 @@ async function main() {
     mobileInfo.scrollW <= mobileInfo.innerW && mobileInfo.twoCol,
     JSON.stringify(mobileInfo));
   await mobile.screenshot({ path: path.join(ROOT, "verify/19-ui-mobile.png") });
+
+  // ノートPCの表示領域でスクロールなしに収まる（コマンド7つの最悪ケース含む）
+  for (const [w, h, shot] of [[1366, 768, "verify/48-ui-laptop-1366x768.png"],
+                               [1920, 1080, "verify/49-ui-laptop-1920x1080.png"]]) {
+    const laptop = await context.newPage();
+    await laptop.setViewportSize({ width: w, height: h });
+    await laptop.goto(url);
+    await laptop.waitForTimeout(600);
+    await laptop.click("#start-button");
+    await laptop.waitForTimeout(900);
+    const fit = await laptop.evaluate(() => {
+      const menu = document.getElementById("command-menu");
+      while (menu.children.length < 7) {
+        menu.appendChild(menu.children[0].cloneNode(true));
+      }
+      const footer = document.getElementById("footer-bar")
+        .getBoundingClientRect();
+      return {
+        scrollH: document.documentElement.scrollHeight,
+        innerH: window.innerHeight,
+        footerBottom: Math.round(footer.bottom),
+        sceneTop: Math.round(document.getElementById("scene-view")
+          .getBoundingClientRect().top),
+      };
+    });
+    check(`ノートPC ${w}x${h} でコマンド7つでもスクロールなし`,
+      fit.scrollH <= fit.innerH && fit.footerBottom <= fit.innerH &&
+      fit.sceneTop <= 10, JSON.stringify(fit));
+    await laptop.screenshot({ path: path.join(ROOT, shot) });
+    await laptop.close();
+  }
 
   check("JSエラーなし", errors.length === 0, errors.join(" | "));
   check("HTTPエラーなし", badResponses.length === 0, badResponses.join(" | "));

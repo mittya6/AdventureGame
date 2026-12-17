@@ -8,31 +8,56 @@
 </head>
 <body>
 <main id="game">
-  <header id="title-bar">
-    <span id="game-title">瀬戸内の澪標</span>
-    <span id="chapter-label"></span>
-    <nav id="system-menu" aria-label="システムメニュー">
-      <button id="notebook-button" type="button">手帳</button>
-      <button id="map-button" type="button">地図</button>
-      <button id="backlog-button" type="button">ログ</button>
-      <button id="save-button" type="button">セーブ</button>
-      <button id="load-button" type="button">ロード</button>
-      <button id="settings-button" type="button">設定</button>
-    </nav>
-    <span id="audio-controls">
-      <button id="mute-button" type="button" aria-label="音楽のオン・オフ">♪</button>
-      <input id="volume-slider" type="range" min="0" max="100" value="80"
-             aria-label="音楽の音量">
-    </span>
-  </header>
-  <div id="system-message" role="status" aria-live="polite"></div>
-  <div id="start-overlay">
-    <div id="start-card">
-      <p id="start-title">瀬戸内の澪標</p>
-      <p id="start-sub">瀬戸内の島々を巡る、コマンド選択式推理アドベンチャー</p>
+  <!-- オープニング画面：最初にこれだけを表示し、はじめるでゲーム画面へ -->
+  <section id="opening-screen" aria-label="オープニング">
+    <div id="opening-card">
+      <p id="opening-title">瀬戸内の澪標</p>
+      <p id="opening-sub">瀬戸内の島々を巡る、コマンド選択式推理アドベンチャー</p>
       <button id="start-button" type="button">はじめる</button>
-      <p id="start-note">音楽が流れます（右上の♪で消せます）</p>
+      <p id="opening-note">音楽が流れます（フッターの♪で消せます）</p>
     </div>
+  </section>
+  <!-- ゲーム画面：画像を一番上に置き、タイトルや各種ボタンはフッターへ -->
+  <div id="game-screen" hidden>
+    <section id="scene-view" aria-label="情景">
+      <div id="scene-sky"></div>
+      <div id="scene-sea"></div>
+      <img id="scene-image" alt="" hidden>
+      <div id="scene-fx" aria-hidden="true"></div>
+      <div id="map-toast" hidden aria-hidden="true"></div>
+      <figure id="portrait-box" hidden>
+        <img id="portrait" alt="">
+        <figcaption id="portrait-name"></figcaption>
+      </figure>
+      <div id="place-label"></div>
+    </section>
+    <section id="text-window" aria-live="polite" tabindex="0"
+             title="クリックで次へ"><span id="text-body"></span><span
+             id="page-indicator" hidden aria-hidden="true">▼</span></section>
+    <nav id="command-menu" aria-label="コマンド"></nav>
+    <footer id="footer-bar">
+      <div id="footer-main">
+        <span id="game-title">瀬戸内の澪標</span>
+        <nav id="system-menu" aria-label="システムメニュー">
+          <button id="notebook-button" type="button">手帳</button>
+          <button id="map-button" type="button">地図</button>
+          <button id="backlog-button" type="button">ログ</button>
+          <button id="save-button" type="button">セーブ</button>
+          <button id="load-button" type="button">ロード</button>
+          <button id="settings-button" type="button">設定</button>
+        </nav>
+        <span id="audio-controls">
+          <button id="mute-button" type="button" aria-label="音楽のオン・オフ">♪</button>
+          <input id="volume-slider" type="range" min="0" max="100" value="80"
+                 aria-label="音楽の音量">
+        </span>
+      </div>
+      <div id="footer-sub">
+        <span id="chapter-label"></span>
+        <span id="system-message" role="status" aria-live="polite"></span>
+        <span id="hint">本文クリックで次へ／コマンドはクリック、または ↑↓キーで選んで Enter</span>
+      </div>
+    </footer>
   </div>
   <div id="panel-overlay" hidden>
     <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
@@ -43,23 +68,6 @@
       <div id="panel-body"></div>
     </section>
   </div>
-  <section id="scene-view" aria-label="情景">
-    <div id="scene-sky"></div>
-    <div id="scene-sea"></div>
-    <img id="scene-image" alt="" hidden>
-    <div id="scene-fx" aria-hidden="true"></div>
-    <div id="map-toast" hidden aria-hidden="true"></div>
-    <figure id="portrait-box" hidden>
-      <img id="portrait" alt="">
-      <figcaption id="portrait-name"></figcaption>
-    </figure>
-    <div id="place-label"></div>
-  </section>
-  <section id="text-window" aria-live="polite" tabindex="0"
-           title="クリックで次へ"><span id="text-body"></span><span
-           id="page-indicator" hidden aria-hidden="true">▼</span></section>
-  <nav id="command-menu" aria-label="コマンド"></nav>
-  <footer id="hint">本文クリックで次へ／コマンドはクリック、または ↑↓キーで選んで Enter</footer>
 </main>
 <script src="src/engine.js"></script>
 </body>

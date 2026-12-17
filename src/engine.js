@@ -102,7 +102,8 @@ const el = {
   textBody: document.getElementById("text-body"),
   pageIndicator: document.getElementById("page-indicator"),
   menu: document.getElementById("command-menu"),
-  overlay: document.getElementById("start-overlay"),
+  opening: document.getElementById("opening-screen"),
+  gameScreen: document.getElementById("game-screen"),
   startButton: document.getElementById("start-button"),
   muteButton: document.getElementById("mute-button"),
   volumeSlider: document.getElementById("volume-slider"),
@@ -1472,7 +1473,7 @@ window.__idbDump = async () => ({
 });
 
 document.addEventListener("keydown", (ev) => {
-  if (!el.overlay.hidden) return; // 開始オーバーレイ表示中はコマンド操作を受けない
+  if (!el.opening.hidden) return; // オープニング画面表示中はコマンド操作を受けない
   if (!el.panelOverlay.hidden) {
     if (ev.key === "Escape") closePanel();
     return; // パネル表示中はコマンド操作を受けない
@@ -1511,6 +1512,9 @@ async function boot() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.data = await res.json();
   } catch (err) {
+    // エラーはオープニングの裏に隠さず、ゲーム画面を出して見せる
+    el.opening.hidden = true;
+    el.gameScreen.hidden = false;
     showLines([
       "シナリオデータ（data/scenario.json）を読み込めなかった。",
       "ローカルサーバー経由で開いているか確認してほしい（README参照）。",
@@ -1518,7 +1522,7 @@ async function boot() {
     ], { log: false });
     return;
   }
-  // 開始オーバーレイ表示中に全画像を先読みし、切替時の待ちをなくす
+  // オープニング画面表示中に全画像を先読みし、切替時の待ちをなくす
   preloadAllImages(state.data);
   enterScene(state.data.startScene);
   el.startButton.focus();
@@ -1526,11 +1530,12 @@ async function boot() {
 
 el.startButton.addEventListener("click", () => {
   bgm.started = true;
-  el.overlay.hidden = true;
+  el.opening.hidden = true;
+  el.gameScreen.hidden = false;
   el.text.focus(); // Enter／スペースのページ送りをすぐ使えるように
   playBgm(bgm.desired);
   playAmbience(ambience.desired);
-  // オーバーレイの裏で流れ終わっていた導入文は、開始後に流し直す
+  // オープニングの裏で流れ終わっていた導入文は、開始後に流し直す
   if (!pendingDisplay && !typewriter.timer && state.currentLines.length > 0) {
     renderText(linesToText(state.currentLines));
   }

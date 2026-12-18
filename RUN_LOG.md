@@ -358,3 +358,11 @@
 - 変更：index.html、src/style.css、src/engine.js、tools/verify-ui.js（オープニング高さ一致・スライダー向き・ミュート表示のチェック追加、36→41 PASS。スクリーンショット verify/50 再生成・52 更新・53-gear-panel-muted-laptop.png 新規）、tools/verify-music.js（ミュート表示チェック追加、22→24 PASS）、adr/0033＋索引。
 - 検証：1366×768／1920×1080／390×844／1366×660でオープニングとゲーム画面の下端一致を実測。全verify PASS／FAIL 0（詳細はADR-0033）。人物中央・176%ズーム、章末次章一択（ADR-0021）、IndexedDBのみ（ADR-0030）、ギアパネル（ADR-0032）は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-18 岡部船長の肌を日焼け色へ（ADR-0034）
+
+- 背景：安田指摘「文章では日に焼けた顔してると言われてるが、されてない」。元の設定・プロンプトでも「日に焼けた顔」だったが、ADR-0026の作り直しで肌が白くなっていた。
+- 実装：生成し直さず色調整加工（`tools/tan_okabe.py` 新規）。顔・首・手の肌色ピクセルだけを暗く茶色寄りに寄せ（強さ0.8）、白シャツ・金ボタン・金モール・白髪・白髭・制服は不変。対象は表情3枚（normal／serious／smile）＋ポートレート `img/character/okabe.png`。元画像は `materials/pre-tanned-okabe-2026-12-18/` に退避。岡部の画像URLだけ `?v=20261218a` に更新（他キャラは `?v=20261216d` のまま）。
+- 変更：img/character/okabe/{normal,serious,smile}.png、img/character/okabe.png、data/scenario.json（岡部の?vのみ）、tools/tan_okabe.py（新規）、materials/pre-tanned-okabe-2026-12-18/（退避）、adr/0034＋索引、verify/54-okabe-tanned-port.png・55-okabe-before-after.png（新規）。verify実行で既存スクリーンショット類も再生成。
+- 検証：潮見島・港で「日に焼けた顔で篠原を見た」のページを表示し目視確認（verify/54、1366×768、serious表示、srcは `?v=20261218a`）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 41）。他キャラクター・UI・機能は不変。
+- push・デプロイは未実施（安田の確認待ち）。

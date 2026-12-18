@@ -69,9 +69,9 @@
     "okabe": {
       "defaultExpression": "normal",
       "expressions": {
-        "normal": "img/character/okabe/normal.png?v=20261216d",
-        "serious": "img/character/okabe/serious.png?v=20261216d",
-        "smile": "img/character/okabe/smile.png?v=20261216d"
+        "normal": "img/character/okabe/normal.png?v=20261218a",
+        "serious": "img/character/okabe/serious.png?v=20261218a",
+        "smile": "img/character/okabe/smile.png?v=20261218a"
       },
       "name": "岡部茂"
     },

@@ -1627,9 +1627,19 @@ document.addEventListener("keydown", (ev) => {
  * ゲーム画面は開始まで hidden だが、最初のシーン（コマンド含む）は
  * boot() で描画済みなので、一瞬だけ表示状態にして実測する
  * （同一タスク内の切り替えなので画面には出ない）。
- * CSS側の概算だけだと、コマンドの折り返しやフォント差でずれるため。 */
+ * CSS側の概算だけだと、コマンドの折り返しやフォント差でずれるため。
+ *
+ * 注意（ADR-0037）: 最初のシーンを描画する前に同期してはいけない。
+ * document.fonts.ready はシナリオ読み込みより先に解決することがあり、
+ * その時点で測るとコマンド未描画の分だけ低い高さ（デスクトップで
+ * 約133px、スマホで約182px低い）をオープニングに設定してしまい、
+ * boot() の同期で戻るまでの間に背景画像がリサイズしてちらつく。
+ * そのため boot() が初回シーン描画後に openingSyncReady を立てるまで
+ * 同期を止め、オープニング自体も確定寸法になるまで隠しておく。 */
+let openingSyncReady = false;
+
 function syncOpeningHeight() {
-  if (el.opening.hidden) return;
+  if (el.opening.hidden || !openingSyncReady) return;
   const wasHidden = el.gameScreen.hidden;
   if (wasHidden) {
     el.gameScreen.style.visibility = "hidden";
@@ -1646,6 +1656,22 @@ function syncOpeningHeight() {
 window.addEventListener("resize", syncOpeningHeight);
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(syncOpeningHeight);
+}
+
+/* オープニング背景（フェリー画）の読み込みを待つ。読み込み前に表示すると
+ * グラデーションだけの画面に後から画像が差し込まれてポップインする。
+ * 遅い回線でタイトル表示が引っ張られないよう上限を設け、超えたら
+ * そのまま表示する（従来どおり後から画像が入るだけ）。 */
+function waitOpeningBackground(timeoutMs) {
+  const img = new Image();
+  img.src = "img/scene/ferry.png";
+  const loaded = img.decode
+    ? img.decode().catch(() => {})
+    : new Promise((resolve) => { img.onload = img.onerror = resolve; });
+  return Promise.race([
+    loaded,
+    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
 }
 
 async function boot() {
@@ -1669,7 +1695,14 @@ async function boot() {
   // オープニング画面表示中に全画像を先読みし、切替時の待ちをなくす
   preloadAllImages(state.data);
   enterScene(state.data.startScene);
+  // ここで初めて実測同期を許可し、確定した高さにしてから表示する。
+  // 表示前の同期・リサイズは openingSyncReady で止めてある（ADR-0037）
+  openingSyncReady = true;
   syncOpeningHeight();
+  await waitOpeningBackground(700);
+  // 待っている間にリサイズされていた場合に備え、表示直前にもう一度合わせる
+  syncOpeningHeight();
+  el.opening.classList.add("is-ready");
   el.startButton.focus();
 }
 

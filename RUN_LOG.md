@@ -383,3 +383,12 @@
 - 変更：data/scenario.json（手紙コマンドに `firstTimeImage`）、src/engine.js（初回判定・差し込み・復帰・セーブ／ロード・プリロード）、img/scene/ferry_letter.png（新規）、materials/ferry-letter-staging/（原画）、tools/verify-ui.js（初回1枚画・ロード復元・2回目通常表示のチェック追加、44→48 PASS。スクリーンショット verify/57-ferry-letter-first.png 新規、1366×768）、adr/0036＋索引。verify実行で既存スクリーンショット類も再生成。
 - 検証：1366×768で初回表示を目視確認（顔・手紙・両手が情景枠内に収まり、人物の重ね表示なし）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 48）。既存機能・UI（ADR-0021／0030／0032／0033／0034／0035）は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-18 オープニング画面のちらつき修正（ADR-0037）
+
+- 背景：安田指摘「オープニング画面だけど、ちらついた動きになってない？画像が読み込まれた後、リサイズされているように見える」。
+- 原因：`document.fonts.ready.then(syncOpeningHeight)` がシナリオ読み込みより先に解決し、コマンド未描画のゲーム画面を実測して、オープニング高さを一旦約133px（スマホ約182px）低く設定していた。その後 `boot()` の同期で戻るため、背景画像（cover）が2回リサイズして見えていた。遅延プローブ（シナリオ500ms・背景900ms遅延）で 1366×768: 490→623px、390×844: 429→611px、1024×600: 561→428→561px を実測。
+- 実装：初回シーン描画後に `openingSyncReady` を立てるまで高さ同期を止める。オープニングは高さ確定＋背景画像読み込み（上限700ms待ち）まで隠し、確定寸法で0.25秒フェードイン（`.is-ready`、3秒CSSフォールバック付き、reduced-motionでは即時表示）。背景画像は `<link rel="preload">` で先読み。シナリオ読み込み失敗時のエラー表示は従来どおり。
+- 変更：index.html（preload追加）、src/style.css（初期非表示＋フェードイン）、src/engine.js（同期ガード・背景待ち・表示）、tools/verify-ui.js（遅延読み込み回帰チェック追加、48→50 PASS）、adr/0037＋索引。verify実行で既存スクリーンショット類も再生成（verify/50 目視確認、従来どおりの見た目）。
+- 検証：遅延プローブで表示後の高さ一定を確認（623／611／561px）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 50）。既存機能・UI（ADR-0021／0030／0032／0033／0035／0036）は不変。
+- push・デプロイは未実施（安田の確認待ち）。

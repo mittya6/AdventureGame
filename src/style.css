@@ -538,6 +538,25 @@ input[type="range"].volume-range::-moz-range-thumb {
   background:
     linear-gradient(rgba(8, 12, 18, 0.42), rgba(8, 12, 18, 0.72)),
     url("../img/scene/ferry.png") center / cover no-repeat;
+  /* 高さの実測同期（syncOpeningHeight）と背景画像の読み込みが終わるまで
+   * 隠しておき、確定した寸法で一度だけフェードインさせる。概算高さで
+   * 先に見せると、同期のたびに背景（cover）がリサイズしてちらつく
+   * （ADR-0037）。JSが途中で死んでも真っ暗なままにならないよう、
+   * 3秒経ったらCSSだけで表示するフォールバックも付ける */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  animation: opening-reveal-fallback 0s 3s forwards;
+}
+
+@keyframes opening-reveal-fallback {
+  to { visibility: visible; opacity: 1; }
+}
+
+#opening-screen.is-ready {
+  visibility: visible;
+  opacity: 1;
+  animation: none;
 }
 
 #opening-screen[hidden] {
@@ -788,6 +807,7 @@ input[type="range"].volume-range::-moz-range-thumb {
 }
 @media (prefers-reduced-motion: reduce) {
   #scene-image, #scene-fx::before, #scene-fx::after { animation: none; }
+  #opening-screen { transition: none; }
 }
 
 /* 手帳パネル */

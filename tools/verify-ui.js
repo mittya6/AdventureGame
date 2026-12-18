@@ -692,6 +692,64 @@ async function main() {
     await laptop.close();
   }
 
+  // オープニングのちらつき回帰チェック（ADR-0037）:
+  // シナリオと背景画像の読み込みを遅らせても、表示された後の
+  // オープニング高さが変わらないこと（旧実装は fonts.ready の同期が
+  // コマンド未描画のゲーム画面を測り、一旦約133px縮んでから戻っていた）
+  const slow = await context.newPage();
+  await slow.route("**/data/scenario.json", async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await slow.route("**/img/scene/ferry.png", async (route) => {
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  await slow.addInitScript(() => {
+    window.__openingSamples = [];
+    const tick = () => {
+      const o = document.getElementById("opening-screen");
+      if (o) {
+        const cs = getComputedStyle(o);
+        if (cs.visibility === "visible" && Number(cs.opacity) > 0) {
+          window.__openingSamples.push(
+            Math.round(o.getBoundingClientRect().height * 10) / 10);
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await slow.goto(url);
+  await slow.waitForFunction(() => {
+    const o = document.getElementById("opening-screen");
+    return o && o.classList.contains("is-ready") &&
+      getComputedStyle(o).opacity === "1";
+  }, null, { timeout: 10000 });
+  await slow.waitForTimeout(400);
+  const slowInfo = await slow.evaluate(() => {
+    const o = document.getElementById("opening-screen");
+    return {
+      samples: window.__openingSamples,
+      openingH: o.getBoundingClientRect().height,
+    };
+  });
+  const sampleMin = Math.min(...slowInfo.samples);
+  const sampleMax = Math.max(...slowInfo.samples);
+  check("読み込みが遅くてもオープニング表示後の高さが変わらない",
+    slowInfo.samples.length > 0 && sampleMax - sampleMin <= 1,
+    JSON.stringify({ min: sampleMin, max: sampleMax,
+      samples: slowInfo.samples.length }));
+  await slow.click("#start-button");
+  await slow.waitForTimeout(400);
+  const slowGameH = await slow.evaluate(() =>
+    document.getElementById("game-screen").getBoundingClientRect().height);
+  check("遅延読み込みでもオープニング高さ＝ゲーム画面全体の高さ",
+    Math.abs(slowInfo.openingH - slowGameH) <= 1,
+    JSON.stringify({ openingH: Math.round(slowInfo.openingH),
+      gameH: Math.round(slowGameH) }));
+  await slow.close();
+
   check("JSエラーなし", errors.length === 0, errors.join(" | "));
   check("HTTPエラーなし", badResponses.length === 0, badResponses.join(" | "));
 

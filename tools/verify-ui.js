@@ -322,7 +322,7 @@ async function main() {
   }));
   check("手紙の初回は1枚画・人物表示なし・戻し先は甲板画",
     firstLetter.displayed ===
-      "img/scene/ferry_letter.png?v=20261218a" &&
+      "img/scene/ferry_letter.png?v=20261218b" &&
     !firstLetter.portraitVisible &&
     firstLetter.restore === "img/scene/ferry.png?v=20261216b",
     JSON.stringify(firstLetter));
@@ -345,7 +345,7 @@ async function main() {
   }));
   check("ロード後も手紙の1枚画と戻し先・既読が保たれる",
     loadedLetter.displayed ===
-      "img/scene/ferry_letter.png?v=20261218a" &&
+      "img/scene/ferry_letter.png?v=20261218b" &&
     loadedLetter.restore === "img/scene/ferry.png?v=20261216b" &&
     (loadedLetter.visited.ferry || [])
       .includes("しらべる：和子からの手紙"),

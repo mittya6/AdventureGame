@@ -392,3 +392,10 @@
 - 変更：index.html（preload追加）、src/style.css（初期非表示＋フェードイン）、src/engine.js（同期ガード・背景待ち・表示）、tools/verify-ui.js（遅延読み込み回帰チェック追加、48→50 PASS）、adr/0037＋索引。verify実行で既存スクリーンショット類も再生成（verify/50 目視確認、従来どおりの見た目）。
 - 検証：遅延プローブで表示後の高さ一定を確認（623／611／561px）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 50）。既存機能・UI（ADR-0021／0030／0032／0033／0035／0036）は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-18 手紙1枚画を肩越しクローズアップへ差し替え（ADR-0038）
+
+- 背景：安田指示「序盤の手紙を読んでる画像はもう少し違う絵にしてほしい。特別に作る画像はもう少しインパクトがある画像にしていきたい。篠原にもう少しクローズアップして肩越しの視点、浅い被写界深度」。
+- 実装：旧1枚画を参照に肩越しクローズアップ（肩・横顔・両手と手紙が手前に大きく、背景の瀬戸内海・島影・手すり・救命浮環は浅い被写界深度でぼける）を生成し、1008×473へ縮小・256色減色（約315KB）して `img/scene/ferry_letter.png` を差し替え。scenario.json の `?v=` を 20261218a→20261218b。旧画像は `materials/pre-ferry-letter-closeup-2026-12-18/` にアーカイブ、生成原画は `materials/ferry-letter-closeup-staging/`。firstTimeImage仕様（ADR-0036）は不変。
+- push・デプロイは未実施（安田の確認待ち）。
+- 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 50。verify-ui.jsの期待URLも?v=20261218bへ更新）。比較画像 verify/58-ferry-letter-before-after.png、初回表示 verify/57-ferry-letter-first.png 再生成。

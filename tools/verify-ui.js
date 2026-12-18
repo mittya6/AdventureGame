@@ -310,8 +310,61 @@ async function main() {
   await page.screenshot({ path: path.join(ROOT, "verify/14-ui-ferry.png") });
 
   // 6. 既読マーク（選んだコマンドに✓、未選択には付かない）
+  // 6a. 手紙は初回だけ甲板で読む1枚画（ADR-0036）。ノートPC寸法で撮る
+  await page.setViewportSize({ width: 1366, height: 768 });
   check("手紙コマンド", await clickCmd("和子からの手紙"));
   await waitText();
+  const firstLetter = await page.evaluate(() => ({
+    displayed: window.__imageState().displayedSceneSrc,
+    portraitVisible:
+      !document.getElementById("portrait-box").hidden,
+    restore: window.__gameState().sceneImageRestore,
+  }));
+  check("手紙の初回は1枚画・人物表示なし・戻し先は甲板画",
+    firstLetter.displayed ===
+      "img/scene/ferry_letter.png?v=20261218a" &&
+    !firstLetter.portraitVisible &&
+    firstLetter.restore === "img/scene/ferry.png?v=20261216b",
+    JSON.stringify(firstLetter));
+  await page.screenshot({
+    path: path.join(ROOT, "verify/57-ferry-letter-first.png") });
+  // 初回表示中にセーブ→リロード→ロードしても1枚画と戻し先が保たれる
+  await openGear(page); await page.click("#save-button");
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForTimeout(600);
+  await page.click("#start-button");
+  await page.waitForTimeout(400);
+  await openGear(page); await page.click("#load-button");
+  await page.waitForTimeout(600);
+  await waitText();
+  const loadedLetter = await page.evaluate(() => ({
+    displayed: window.__imageState().displayedSceneSrc,
+    restore: window.__gameState().sceneImageRestore,
+    visited: window.__gameState().visited,
+  }));
+  check("ロード後も手紙の1枚画と戻し先・既読が保たれる",
+    loadedLetter.displayed ===
+      "img/scene/ferry_letter.png?v=20261218a" &&
+    loadedLetter.restore === "img/scene/ferry.png?v=20261216b" &&
+    (loadedLetter.visited.ferry || [])
+      .includes("しらべる：和子からの手紙"),
+    JSON.stringify(loadedLetter));
+  // 2回目は従来通り甲板画に戻る
+  check("手紙を読み直す", await clickCmd("和子からの手紙"));
+  await waitText();
+  const secondLetter = await page.evaluate(() => ({
+    displayed: window.__imageState().displayedSceneSrc,
+    portraitVisible:
+      !document.getElementById("portrait-box").hidden,
+    restore: window.__gameState().sceneImageRestore,
+  }));
+  check("手紙の2回目は通常の甲板画・人物表示なし",
+    secondLetter.displayed === "img/scene/ferry.png?v=20261216b" &&
+    !secondLetter.portraitVisible &&
+    secondLetter.restore === null,
+    JSON.stringify(secondLetter));
+  await page.setViewportSize({ width: 900, height: 980 });
   const visitedInfo = await page.evaluate(() =>
     [...document.querySelectorAll("#command-menu button")].map((b) => ({
       text: b.textContent, visited: b.classList.contains("visited"),

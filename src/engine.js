@@ -32,6 +32,10 @@
  *           "setFlag": "heard_captain", "giveItem": "ticket",
  *           "goto": "port",
  *           "requiresFlag": "...", "requiresItem": "...", "hideIfFlag": "..." }
+ *         // "firstTimeImage": "img/scene/xxx.png" は初回実行時だけ
+ *         // その1枚画を情景に差し込み、人物表示は隠す（ADR-0036）。
+ *         // 2回目以降は通常表示に戻る。初回判定は既読（visited）で、
+ *         // セーブ／ロードでも保たれる
  *         // "restart": true のコマンドは進行状態を初期化して startScene へ戻る
  *       ]
  *     }
@@ -84,6 +88,7 @@ const state = {
   currentExpression: null, // 現在の表情名
   displayedPortraitSrc: null, // 実際に画面に出ている人物画像
   displayedSceneSrc: null,    // 実際に画面に出ている背景画像
+  sceneImageRestore: null,    // 初回1枚画の後に戻す情景 { image }（ADR-0036）
   visitedScenes: new Set(),   // 訪れたシーン（地図の既訪表示用）
   mood: null,                 // 現在の時間帯・天気（背景演出）
   ambience: null,             // 現在の環境音ID
@@ -421,7 +426,11 @@ function preloadAllImages(data) {
       });
     };
     collectStageImages(scene.lines);
-    (scene.commands || []).forEach((cmd) => collectStageImages(cmd.lines));
+    (scene.commands || []).forEach((cmd) => {
+      collectStageImages(cmd.lines);
+      // 初回実行時だけの1枚画（ADR-0036）も先読みする
+      if (cmd.firstTimeImage) rest.push(cmd.firstTimeImage);
+    });
   });
 
   priority.forEach((src) => preloadImage(src));
@@ -858,6 +867,38 @@ function markVisited(cmd) {
   state.visited[state.sceneId].add(cmd.label);
 }
 
+/* 初回実行時だけの1枚画（ADR-0036）:
+ * コマンドの firstTimeImage を、最初の行の演出指定（ADR-0014）として
+ * 差し込む。人物は1枚画の中に描かれている前提で隠す。
+ * 次のコマンド実行時に通常の情景画へ戻すため、戻し先を覚えておく。
+ * 戻し先はセーブにも含めるので、初回表示中にセーブ→ロードしても
+ * 1枚画の表示と「次で戻る」状態が保たれる。 */
+function withFirstTimeImage(lines, image, place) {
+  const stage = { image, speaker: null };
+  if (place !== undefined) stage.place = place;
+  if (!lines.length) return [{ text: "", ...stage }];
+  const first = lines[0];
+  const entry = first && typeof first === "object"
+    ? { ...first, ...stage }
+    : { text: first || "", ...stage };
+  return [entry, ...lines.slice(1)];
+}
+
+function restoreSceneImage() {
+  if (!state.sceneImageRestore) return;
+  const src = state.sceneImageRestore.image;
+  state.sceneImageRestore = null;
+  if (src) {
+    el.sceneImage.src = src;
+    el.sceneImage.hidden = false;
+    state.displayedSceneSrc = src;
+  } else {
+    el.sceneImage.hidden = true;
+    el.sceneImage.removeAttribute("src");
+    state.displayedSceneSrc = null;
+  }
+}
+
 function itemsCommand() {
   return {
     label: "もちもの・てちょう（証拠・人物・推理）",
@@ -1125,6 +1166,9 @@ function enterScene(sceneId, opts) {
     return;
   }
   const prevIsland = currentIsland();
+  // シーン遷移で情景は遷移先のものになるので、初回1枚画の戻し先は消す
+  // （ロード時は loadGame がセーブの戻し先を後から入れ直す）
+  state.sceneImageRestore = null;
   state.sceneId = sceneId;
   state.selected = 0;
   state.visitedScenes.add(sceneId);
@@ -1205,6 +1249,8 @@ function executeCommand(index) {
     enterScene(state.data.startScene);
     return;
   }
+  // 初回判定は既読マークを付ける前に取る（ADR-0036）
+  const firstTime = !isVisited(cmd);
   markVisited(cmd);
   pushBacklog("", `▶ ${cmd.label}`);
   if (cmd.se) playSe(cmd.se);
@@ -1212,7 +1258,16 @@ function executeCommand(index) {
   const extra = cmd.extraLinesIfFlag &&
     state.flags.has(cmd.extraLinesIfFlag.flag)
     ? cmd.extraLinesIfFlag.lines : [];
-  const cmdLines = [...(cmd.lines || []), ...extra];
+  let cmdLines = [...(cmd.lines || []), ...extra];
+  const showFirstTimeImage = firstTime && !!cmd.firstTimeImage;
+  if (showFirstTimeImage) {
+    const dest = cmd.goto ? state.data.scenes[cmd.goto] : null;
+    cmdLines = withFirstTimeImage(
+      cmdLines, cmd.firstTimeImage, dest ? dest.place : undefined);
+  } else if (!cmd.goto) {
+    // 前のコマンドの初回1枚画が残っていたら通常の情景画へ戻す
+    restoreSceneImage();
+  }
   if (cmd.setFlag) state.flags.add(cmd.setFlag);
   if (cmd.giveItem && !state.items.includes(cmd.giveItem)) {
     state.items.push(cmd.giveItem);
@@ -1231,9 +1286,17 @@ function executeCommand(index) {
       speaker: cmd.speaker !== undefined ? cmd.speaker : undefined,
       expression: cmd.expression !== undefined ? cmd.expression : undefined,
     });
+    if (showFirstTimeImage) {
+      state.sceneImageRestore = { image: (next && next.image) || null };
+    }
     return;
   }
-  const portrait = portraitPlan(cmd.speaker, cmd.expression);
+  if (showFirstTimeImage) {
+    const scene = state.data.scenes[state.sceneId];
+    state.sceneImageRestore = { image: (scene && scene.image) || null };
+  }
+  const portrait = portraitPlan(
+    showFirstTimeImage ? null : cmd.speaker, cmd.expression);
   showLines(cmdLines, {
     images: [portrait.src],
     applyImages: portrait.apply,
@@ -1393,6 +1456,7 @@ async function saveGame() {
     backlog: state.backlog,
     visited,
     currentLines: state.currentLines,
+    sceneImageRestore: state.sceneImageRestore,
     currentSpeaker: state.currentSpeaker,
     currentExpression: state.currentExpression,
     pageIndex: paging.index,
@@ -1435,6 +1499,8 @@ async function loadGame() {
     pageIndex: data.pageIndex || 0,
     log: false,
   });
+  // 初回1枚画の表示中にセーブされていたら、戻し先も復元する（ADR-0036）
+  state.sceneImageRestore = data.sceneImageRestore || null;
   showSystemMessage("ロードした");
 }
 
@@ -1487,6 +1553,8 @@ window.__gameState = () => ({
   textSpeed: settings.textSpeed,
   speaker: state.currentSpeaker,
   expression: state.currentExpression,
+  sceneImageRestore: state.sceneImageRestore
+    ? state.sceneImageRestore.image : null,
   textShown: el.textBody.textContent,
   textFull: linesToText(state.currentLines),
   textPageFull: typewriter.full,

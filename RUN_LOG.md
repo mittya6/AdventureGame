@@ -374,3 +374,12 @@
 - 変更：src/style.css、tools/verify-ui.js（オープニング幅・左右位置一致のチェック追加、41→44 PASS。スクリーンショット verify/50-opening-laptop.png 再生成・56-opening-mobile.png 新規）、adr/0035＋索引。verify実行で既存スクリーンショット類も再生成。
 - 検証：1366×768でオープニング幅760px・左303px・右1063pxがゲーム画面と完全一致（高さ623px・下端631px、スクロールなし）。スマホ390×844でも幅374px・左8px・右382px・高さ611pxで一致、横スクロールなし。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 44）。既存機能・UI（ADR-0021／0030／0032／0033／0034）は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-18 手紙コマンド初回のみ1枚画（ADR-0036）
+
+- 背景：安田要望「コマンド『しらべる：和子からの手紙』は、初回実行時にのみ、主人公が甲板で風にあたりながら手紙を読む画像を差し込んでほしい。キャラクターと風景画を分けた画像ではなく1枚画でOK」。
+- 実装：コマンド汎用フィールド `firstTimeImage` を追加。初回判定は既読管理（visited）を既読マーク付与前に読み、初回だけ最初の行の演出指定（ADR-0014）として1枚画を情景に差し込み人物表示を隠す。次のコマンド実行時に通常の情景画へ戻し、戻し先（`sceneImageRestore`）はセーブにも含めるので、初回表示中のセーブ→ロードでも1枚画と戻し先・既読が保たれ、2回目以降は従来通り甲板画。プリロード対象にも追加。適用は第1章フェリーの手紙コマンドのみ（`img/scene/ferry_letter.png?v=20261218a`）。
+- 画像：甲板の風景画（ADR-0024）と篠原の人物画（ADR-0026）を参照に、風に吹かれながら手紙を読む篠原（トレンチコート・ネクタイ・38歳）を1枚画で生成。原画は `materials/ferry-letter-staging/ferry-letter-original.webp`（生成時のJSONも同フォルダ）。情景枠は横長で上下が切れるため、顔と手紙が中央帯に残るよう上下を落として1008×473へ縮小・減色（約365KB）。
+- 変更：data/scenario.json（手紙コマンドに `firstTimeImage`）、src/engine.js（初回判定・差し込み・復帰・セーブ／ロード・プリロード）、img/scene/ferry_letter.png（新規）、materials/ferry-letter-staging/（原画）、tools/verify-ui.js（初回1枚画・ロード復元・2回目通常表示のチェック追加、44→48 PASS。スクリーンショット verify/57-ferry-letter-first.png 新規、1366×768）、adr/0036＋索引。verify実行で既存スクリーンショット類も再生成。
+- 検証：1366×768で初回表示を目視確認（顔・手紙・両手が情景枠内に収まり、人物の重ね表示なし）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 48）。既存機能・UI（ADR-0021／0030／0032／0033／0034／0035）は不変。
+- push・デプロイは未実施（安田の確認待ち）。

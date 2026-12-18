@@ -828,6 +828,7 @@
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
+          "firstTimeImage": "img/scene/ferry_letter.png?v=20261218a",
           "giveItem": "letter",
           "label": "しらべる：和子からの手紙",
           "lines": [

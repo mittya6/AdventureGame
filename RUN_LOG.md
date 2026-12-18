@@ -418,3 +418,11 @@
 - 変更：data/scenario.json（遷移行の画像、landlady 追加、大家に speaker、引き出し・押し入れに firstTimeImage）、img/scene/ferry_tetsuhama.png・takuya_diary.png・takuya_signature.png（新規）、img/character/landlady.png＋landlady/{normal,smile,sad}.png（新規）、materials/ch2-images-staging/（原画4枚＋JSON）、materials/waist-sheets/landlady-waist-sheet.png、tools/make_expression_cutouts.py（landlady 追加）、tools/verify-chapter2.js（4チェック追加、42→46 PASS。スクリーンショット verify/61〜64 新規、1366×768）、tools/verify-expression.js（表情ファイル数 24→27）、tools/verify-staged-background.js（渡航中背景の期待値を ferry_tetsuhama に更新）、adr/0040＋索引。verify実行で既存スクリーンショット類も再生成。
 - 検証：1366×768で4画面を目視確認（別アングル風景＋篠原、破れた日誌の断面、署名簿の束と布団、大家の立ち絵と名前表示）。全verify PASS／FAIL 0（brushup 39／chapter2 46／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 53）。既存機能・UIは不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-19 大家の立ち絵を和子と違う顔へ作り替え（ADR-0041）
+
+- 背景：安田指摘「第二章の大家さんの画像が澪の母親と変わらないから別の顔にしてほしい」。見比べると大家と三宅和子は顔立ち・後ろで結んだ白髪・白シャツ＋紺の割烹着までほぼ同一だった。
+- 実装：大家を丸顔・ふっくらした体型・丸眼鏡・短い白髪パーマ・茶色のカーディガン＋花柄ブラウス＋ベージュ格子柄割烹着の生活感のある老婆として再生成（3表情シート1枚のみ）。make_expression_cutouts.py landlady で切り出し高さ720px、img/character/landlady.png は normal 複製。scenario.json の大家画像URLを ?v=20261219a へ更新。旧画像は materials/pre-landlady-redesign-2026-12-19/ にアーカイブ、生成原画は materials/landlady-redesign-staging/、腰上シート差し替え。
+- 変更：data/scenario.json（landlady の ?v= 更新）、img/character/landlady.png＋landlady/{normal,smile,sad}.png（差し替え）、materials/waist-sheets/landlady-waist-sheet.png（差し替え）、materials/landlady-redesign-staging/（原画）、materials/pre-landlady-redesign-2026-12-19/（旧画像アーカイブ）、adr/0041＋索引、verify/65-kazuko-vs-landlady.png（新規比較）、verify/64-ch2-landlady.png（再生成）。verify実行で既存スクリーンショット類も再生成。
+- 検証：比較画像で和子と別人に見えることを目視確認、「はなす：大家」実画面（1366×768）も確認。全verify PASS／FAIL 0（brushup 39／chapter2 46／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 53）。
+- push・デプロイは未実施（安田の確認待ち）。

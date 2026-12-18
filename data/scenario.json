@@ -60,9 +60,9 @@
     "landlady": {
       "defaultExpression": "normal",
       "expressions": {
-        "normal": "img/character/landlady/normal.png?v=20261218a",
-        "sad": "img/character/landlady/sad.png?v=20261218a",
-        "smile": "img/character/landlady/smile.png?v=20261218a"
+        "normal": "img/character/landlady/normal.png?v=20261219a",
+        "sad": "img/character/landlady/sad.png?v=20261219a",
+        "smile": "img/character/landlady/smile.png?v=20261219a"
       },
       "name": "大家"
     },

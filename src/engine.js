@@ -36,6 +36,9 @@
  *         // その1枚画を情景に差し込み、人物表示は隠す（ADR-0036）。
  *         // 2回目以降は通常表示に戻る。初回判定は既読（visited）で、
  *         // セーブ／ロードでも保たれる
+ *         // "firstTimeFurigana": { "澪": "みお" } は初回実行時だけ、
+ *         // 本文で最初に出るその語に「澪（みお）」と読みを付ける
+ *         // （ADR-0039）。2回目以降は通常の表記に戻る
  *         // "restart": true のコマンドは進行状態を初期化して startScene へ戻る
  *       ]
  *     }
@@ -884,6 +887,29 @@ function withFirstTimeImage(lines, image, place) {
   return [entry, ...lines.slice(1)];
 }
 
+/* 初回実行時だけのふりがな（ADR-0039）:
+ * コマンドの firstTimeFurigana（語→読み）について、本文で最初に
+ * 出る箇所だけ「語（読み）」に置き換える。初回判定は
+ * firstTimeImage と同じ既読管理（visited）を使うので、
+ * セーブ／ロード後も2回目以降は通常の表記になる。
+ * バックログにも初回表示そのまま（ふりがな付き）が残る。 */
+function withFirstTimeFurigana(lines, furigana) {
+  const pending = new Map(Object.entries(furigana || {}));
+  if (!pending.size) return lines;
+  return lines.map((line) => {
+    if (!pending.size) return line;
+    const isObj = line && typeof line === "object";
+    let text = isObj ? (line.text || "") : String(line || "");
+    for (const [word, reading] of [...pending]) {
+      if (text.includes(word)) {
+        text = text.replace(word, `${word}（${reading}）`);
+        pending.delete(word);
+      }
+    }
+    return isObj ? { ...line, text } : text;
+  });
+}
+
 function restoreSceneImage() {
   if (!state.sceneImageRestore) return;
   const src = state.sceneImageRestore.image;
@@ -1259,6 +1285,9 @@ function executeCommand(index) {
     state.flags.has(cmd.extraLinesIfFlag.flag)
     ? cmd.extraLinesIfFlag.lines : [];
   let cmdLines = [...(cmd.lines || []), ...extra];
+  if (firstTime && cmd.firstTimeFurigana) {
+    cmdLines = withFirstTimeFurigana(cmdLines, cmd.firstTimeFurigana);
+  }
   const showFirstTimeImage = firstTime && !!cmd.firstTimeImage;
   if (showFirstTimeImage) {
     const dest = cmd.goto ? state.data.scenes[cmd.goto] : null;

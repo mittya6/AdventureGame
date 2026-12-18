@@ -313,6 +313,30 @@ async function main() {
   // 6a. 手紙は初回だけ甲板で読む1枚画（ADR-0036）。ノートPC寸法で撮る
   await page.setViewportSize({ width: 1366, height: 768 });
   check("手紙コマンド", await clickCmd("和子からの手紙"));
+  // 6b. 初回だけ「澪（みお）」と読みを教える（ADR-0039）。
+  // ふりがなのあるページで実画面を撮る
+  let furiganaShot = false;
+  for (let i = 0; i < 10 && !furiganaShot; i += 1) {
+    await page.waitForFunction(() => {
+      const st = window.__gameState();
+      return !st.pendingImage && st.textShown === st.textPageFull;
+    }, null, { timeout: 15000 });
+    const st = await game();
+    if (st.textPageFull.includes("澪（みお）")) {
+      await page.screenshot({
+        path: path.join(ROOT, "verify/59-letter-furigana-first.png") });
+      furiganaShot = true;
+    } else if (st.hasNextPage) {
+      await page.click("#text-window");
+      await page.waitForTimeout(120);
+    } else break;
+  }
+  const firstFurigana = await game();
+  check("手紙の初回は澪（みお）とふりがなが1回だけ付く",
+    furiganaShot &&
+    firstFurigana.textFull.split("（みお）").length - 1 === 1 &&
+    firstFurigana.textFull.includes("娘の澪（みお）が帰省中"),
+    firstFurigana.textFull.slice(0, 80));
   await waitText();
   const firstLetter = await page.evaluate(() => ({
     displayed: window.__imageState().displayedSceneSrc,
@@ -364,6 +388,11 @@ async function main() {
     !secondLetter.portraitVisible &&
     secondLetter.restore === null,
     JSON.stringify(secondLetter));
+  const secondFurigana = await game();
+  check("手紙の2回目はふりがななしの通常表記",
+    !secondFurigana.textFull.includes("（みお）") &&
+    secondFurigana.textFull.includes("娘の澪が帰省中"),
+    secondFurigana.textFull.slice(0, 80));
   await page.setViewportSize({ width: 900, height: 980 });
   const visitedInfo = await page.evaluate(() =>
     [...document.querySelectorAll("#command-menu button")].map((b) => ({
@@ -384,7 +413,7 @@ async function main() {
     backlogText.includes("瀬戸内の海は") &&
     backlogText.includes("▶ しらべる：和子からの手紙") &&
     backlogText.includes("家出なんかじゃありません") === false &&
-    backlogText.includes("娘の澪が帰省中"),
+    backlogText.includes("娘の澪（みお）が帰省中"),
     backlogText.slice(0, 120));
   await page.screenshot({ path: path.join(ROOT, "verify/16-ui-backlog.png") });
   await page.click("#panel-close");
@@ -468,6 +497,24 @@ async function main() {
   check("一瞬設定で1ページ目が即時全文表示",
     s.textShown === s.textPageFull && s.textFull.includes("半券"),
     s.textShown.slice(0, 60));
+  // 澪の部屋は初回だけ引き出しの半券の1枚画（ADR-0039）
+  const ticketFirst = await page.evaluate(() => ({
+    displayed: window.__imageState().displayedSceneSrc,
+    portraitVisible:
+      !document.getElementById("portrait-box").hidden,
+    restore: window.__gameState().sceneImageRestore,
+  }));
+  check("澪の部屋の初回は半券の1枚画・人物表示なし・戻し先は民宿画",
+    ticketFirst.displayed ===
+      "img/scene/mio_room_ticket.png?v=20261218a" &&
+    !ticketFirst.portraitVisible &&
+    ticketFirst.restore === "img/scene/minshuku.png?v=20261216b",
+    JSON.stringify(ticketFirst));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(200);
+  await page.screenshot({
+    path: path.join(ROOT, "verify/60-mio-room-ticket-first.png") });
+  await page.setViewportSize({ width: 900, height: 980 });
   await waitText(); // 最終ページまで送る
 
   // ゆっくり設定では表示途中で止められ、クリックで全文になる

@@ -234,7 +234,7 @@ async function main() {
   const backlogText = await page.locator("#panel-body").textContent();
   check("バックログに手紙の全文が残る",
     backlogText.includes("手紙には、こう書かれていた。") &&
-    backlogText.includes("娘の澪が帰省中に姿を消しました") &&
+    backlogText.includes("娘の澪（みお）が帰省中に姿を消しました") &&
     backlogText.includes("（家出か、事件か。島に着けば分かる）"),
     backlogText.slice(0, 100));
   await page.click("#panel-close");

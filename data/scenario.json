@@ -828,6 +828,9 @@
       "chapter": "第1章 潮見島――半券の日付",
       "commands": [
         {
+          "firstTimeFurigana": {
+            "澪": "みお"
+          },
           "firstTimeImage": "img/scene/ferry_letter.png?v=20261218b",
           "giveItem": "letter",
           "label": "しらべる：和子からの手紙",
@@ -1395,6 +1398,7 @@
         },
         {
           "bgm": "tension",
+          "firstTimeImage": "img/scene/mio_room_ticket.png?v=20261218a",
           "giveItem": "ticket",
           "hideIfFlag": "found_ticket",
           "label": "しらべる：澪の部屋",

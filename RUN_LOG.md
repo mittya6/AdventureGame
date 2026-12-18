@@ -399,3 +399,12 @@
 - 実装：旧1枚画を参照に肩越しクローズアップ（肩・横顔・両手と手紙が手前に大きく、背景の瀬戸内海・島影・手すり・救命浮環は浅い被写界深度でぼける）を生成し、1008×473へ縮小・256色減色（約315KB）して `img/scene/ferry_letter.png` を差し替え。scenario.json の `?v=` を 20261218a→20261218b。旧画像は `materials/pre-ferry-letter-closeup-2026-12-18/` にアーカイブ、生成原画は `materials/ferry-letter-closeup-staging/`。firstTimeImage仕様（ADR-0036）は不変。
 - push・デプロイは未実施（安田の確認待ち）。
 - 検証：全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 50。verify-ui.jsの期待URLも?v=20261218bへ更新）。比較画像 verify/58-ferry-letter-before-after.png、初回表示 verify/57-ferry-letter-first.png 再生成。
+
+## 2026-12-18 手紙の初回ふりがなと澪の部屋の半券1枚画（ADR-0039）
+
+- 背景：安田指示2点。①「しらべる：和子からの手紙」の応答文章で「澪」に「澪（みお）」とふりがなを出し、初回だけ読み方を教えたい。②「しらべる：澪の部屋」の初回だけ、引き出しの奥から半券を見つけた画像を新規作成して表示してほしい。
+- 実装①：コマンド汎用フィールド `firstTimeFurigana`（語→読み）を追加。初回判定は firstTimeImage と同じ既読管理（visited）を既読マーク付与前に読み、初回だけ本文で最初に出るその語を「語（読み）」に置き換える（複数回出ても最初の1箇所だけ）。適用は手紙コマンドのみ（澪→みお）で、初回は「娘の澪（みお）が帰省中に…」、同じ文章中の「澪の母親」や2回目以降・セーブ／ロード後は通常表記。バックログにはふりがな付きの初回表示が残る。シーン導入文の「三宅澪」には付けていない。
+- 実装②：澪の部屋コマンドに `firstTimeImage`（ADR-0036の仕組み）を追加。このコマンドは hideIfFlag で一度しか実行できないため、その1回だけ1枚画が出て次のコマンドで民宿画へ戻る。画像はインパクト方針（ADR-0038）で手元クローズアップ＋浅い被写界深度：トレンチコートの袖口の手が開いた机の引き出しの奥から古いフェリーの半券をつまみ上げて光にかざし、半券・指・引き出しはシャープ、背景の部屋（参考書・島の写真・窓の光）は水彩のぼけ。半券の印字は読めない薄い線とぼけた日付印のみ。手紙1枚画と民宿画を参照に現行画風で生成（1枚のみ）、原画は `materials/mio-room-ticket-staging/`、1008×473へクロップ・縮小・256色減色（約330KB）して `img/scene/mio_room_ticket.png?v=20261218a`。
+- 変更：data/scenario.json（手紙コマンドに firstTimeFurigana、澪の部屋コマンドに firstTimeImage）、src/engine.js（withFirstTimeFurigana＋形式コメント）、img/scene/mio_room_ticket.png（新規）、materials/mio-room-ticket-staging/（原画）、tools/verify-ui.js（ふりがな初回1回・2回目通常表記・半券1枚画のチェック追加、50→53 PASS。スクリーンショット verify/59-letter-furigana-first.png・60-mio-room-ticket-first.png 新規、1366×768）、tools/verify-text-paging.js（バックログ期待値をふりがな付きに更新）、adr/0039＋索引。verify実行で既存スクリーンショット類も再生成。
+- 検証：1366×768でふりがな表示ページと半券1枚画を目視確認（半券・手・引き出しが情景枠内に収まり、人物の重ね表示なし）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 53）。既存機能・UI（ADR-0021／0030／0032／0033／0035／0036）は不変。
+- push・デプロイは未実施（安田の確認待ち）。

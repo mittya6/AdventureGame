@@ -210,8 +210,9 @@ async function main() {
   check("go tetsuhama", await clickCmd("鉄浜島へ（第2章へ）"));
   await waitPage();
   v = await view();
+  // 鉄浜島へ向かう風景は別アングルの ferry_tetsuhama（ADR-0040）
   check("ferry background during crossing",
-    (v.scene || "").includes("ferry.png"), v.scene);
+    (v.scene || "").includes("ferry_tetsuhama.png"), v.scene);
   check("reached tetsuhama intro", await pageUntil("造船所の島だ"));
   v = await view();
   check("tetsuhama port background on arrival",

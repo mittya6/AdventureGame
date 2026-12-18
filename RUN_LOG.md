@@ -408,3 +408,13 @@
 - 変更：data/scenario.json（手紙コマンドに firstTimeFurigana、澪の部屋コマンドに firstTimeImage）、src/engine.js（withFirstTimeFurigana＋形式コメント）、img/scene/mio_room_ticket.png（新規）、materials/mio-room-ticket-staging/（原画）、tools/verify-ui.js（ふりがな初回1回・2回目通常表記・半券1枚画のチェック追加、50→53 PASS。スクリーンショット verify/59-letter-furigana-first.png・60-mio-room-ticket-first.png 新規、1366×768）、tools/verify-text-paging.js（バックログ期待値をふりがな付きに更新）、adr/0039＋索引。verify実行で既存スクリーンショット類も再生成。
 - 検証：1366×768でふりがな表示ページと半券1枚画を目視確認（半券・手・引き出しが情景枠内に収まり、人物の重ね表示なし）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 53）。既存機能・UI（ADR-0021／0030／0032／0033／0035／0036）は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-18 第2章の風景別アングル・大家の立ち絵・1枚画2点（ADR-0040）
+
+- 背景：安田指示4点。①第2章最初の鉄浜島へ向かうシーンの風景が第1章の潮見島へ向かう風景（ferry.png）の使い回しなので別アングルの別風景に。②「はなす：大家」で大家さんのキャラクター画像を出す。③「しらべる：机の引き出し」で破り取られた作業日誌を調べる篠原の画像。④「しらべる：押し入れ」で署名簿の写しを調べる篠原の画像。方針は「画像をふんだんに」「ピンポイントの画像はインパクトのある画像に」。
+- 実装①：第1章末 chapter1_end の鉄浜島遷移行の画像を新規背景 `img/scene/ferry_tetsuhama.png?v=20261218a`（船尾側の引き波を前景に、左に遠ざかる島、右前方に大きく迫る錆びたクレーンとドック）に差し替え。第1章フェリーシーンの ferry.png はそのまま。ferry.png と tetsuhama_port.png を参照に手描き水彩で生成（1枚のみ）、1008×567・256色減色（約454KB）。
+- 実装②：キャラクター `landlady`（大家）を新設し「はなす：大家」に speaker を追加。本文描写どおり白髪を結い紺の割烹着で湯呑みを両手で包む老婆の腰上立ち絵、3表情（normal／smile／sad）をシート1枚生成から切り出し（materials/waist-sheets/landlady-waist-sheet.png、make_expression_cutouts.py に landlady 追加、高さ720px）。手帳の人物メモには追加していない。
+- 実装③④：firstTimeImage（ADR-0036）で初回のみ1枚画。作業日誌は肩越しクローズアップ＋浅い被写界深度で破り取られたページの断面が手前に大きく見える `img/scene/takuya_diary.png?v=20261218a`（約326KB）。署名簿は薄暗い押し入れで布団の下から取り出した束を光の筋にかざす手元クローズアップ `img/scene/takuya_signature.png?v=20261218a`（約368KB）。どちらも文字は読めない薄い線、1008×473・256色減色、各1枚のみ生成。原画は materials/ch2-images-staging/。
+- 変更：data/scenario.json（遷移行の画像、landlady 追加、大家に speaker、引き出し・押し入れに firstTimeImage）、img/scene/ferry_tetsuhama.png・takuya_diary.png・takuya_signature.png（新規）、img/character/landlady.png＋landlady/{normal,smile,sad}.png（新規）、materials/ch2-images-staging/（原画4枚＋JSON）、materials/waist-sheets/landlady-waist-sheet.png、tools/make_expression_cutouts.py（landlady 追加）、tools/verify-chapter2.js（4チェック追加、42→46 PASS。スクリーンショット verify/61〜64 新規、1366×768）、tools/verify-expression.js（表情ファイル数 24→27）、tools/verify-staged-background.js（渡航中背景の期待値を ferry_tetsuhama に更新）、adr/0040＋索引。verify実行で既存スクリーンショット類も再生成。
+- 検証：1366×768で4画面を目視確認（別アングル風景＋篠原、破れた日誌の断面、署名簿の束と布団、大家の立ち絵と名前表示）。全verify PASS／FAIL 0（brushup 39／chapter2 46／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 53）。既存機能・UIは不変。
+- push・デプロイは未実施（安田の確認待ち）。

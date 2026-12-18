@@ -57,6 +57,15 @@
       },
       "name": "久保田源三"
     },
+    "landlady": {
+      "defaultExpression": "normal",
+      "expressions": {
+        "normal": "img/character/landlady/normal.png?v=20261218a",
+        "sad": "img/character/landlady/sad.png?v=20261218a",
+        "smile": "img/character/landlady/smile.png?v=20261218a"
+      },
+      "name": "大家"
+    },
     "mio": {
       "defaultExpression": "smile",
       "expressions": {
@@ -478,7 +487,7 @@
             {
               "bgm": "title",
               "expression": "normal",
-              "image": "img/scene/ferry.png?v=20261216b",
+              "image": "img/scene/ferry_tetsuhama.png?v=20261218a",
               "place": "フェリー「しおかぜ」甲板",
               "speaker": "shinohara",
               "text": "翌朝、篠原は岡部船長のフェリーで鉄浜島へ渡った。"
@@ -1823,6 +1832,7 @@
       "commands": [
         {
           "bgm": "tension",
+          "firstTimeImage": "img/scene/takuya_diary.png?v=20261218a",
           "giveItem": "diary_page",
           "hideIfFlag": "found_diary",
           "label": "しらべる：机の引き出し",
@@ -1835,6 +1845,7 @@
           "setFlag": "found_diary"
         },
         {
+          "firstTimeImage": "img/scene/takuya_signature.png?v=20261218a",
           "giveItem": "signature_copy",
           "hideIfFlag": "found_signature",
           "label": "しらべる：押し入れ",
@@ -1861,7 +1872,8 @@
             "「拓也さんはね、事故の前の晩、誰かと電話で言い合ってましたよ。『帳簿のことは、澪には関係ない』って」",
             "「帳簿……ですか」",
             "「ええ。何のことかは、あたしには分かりませんけどね」"
-          ]
+          ],
+          "speaker": "landlady"
         },
         {
           "goto": "dock",

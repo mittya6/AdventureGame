@@ -38,6 +38,7 @@ EXPRESSIONS = {
     "aoi": ["normal", "smile", "surprised"],
     "todo": ["smile", "normal", "angry"],
     "takuya": ["smile", "serious", "sad"],
+    "landlady": ["normal", "smile", "sad"],
 }
 
 TARGET_HEIGHT = 720  # 表示は高さ300px前後。Retina分を見て約2.4倍

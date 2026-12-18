@@ -130,6 +130,13 @@ async function main() {
   await checkOnlyCommand("chapter1_end only next command", "いどう：鉄浜島へ（第2章へ）");
   // 第2章へ
   check("goto chapter2", await clickCmd("鉄浜島へ（第2章へ）"));
+  // 鉄浜島へ向かうシーンは第1章のフェリー画の使い回しでなく別アングル（ADR-0040）
+  check("ferry to tetsuhama image",
+    (await imgSrc() || "").includes("ferry_tetsuhama"));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(200);
+  await shot("61-ch2-ferry-tetsuhama.png");
+  await page.setViewportSize({ width: 900, height: 980 });
   await waitText();
   let s = await game();
   check("at tetsuhama_port", s.sceneId === "tetsuhama_port", s.sceneId);
@@ -155,13 +162,42 @@ async function main() {
   check("room image", (await imgSrc() || "").includes("takuya_room"));
   await shot("22-ch2-takuya-room.png");
   check("desk diary", await clickCmd("机の引き出し"));
+  // 初回だけ破り取られた作業日誌の1枚画（ADR-0040）
+  check("diary first-time image",
+    (await imgSrc() || "").includes("takuya_diary") &&
+    await page.evaluate(() =>
+      document.getElementById("portrait-box").hidden));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(200);
+  await shot("62-ch2-diary-first.png");
+  await page.setViewportSize({ width: 900, height: 980 });
   s = await game();
   check("got diary_page", s.items.includes("diary_page"));
   check("bgm tension on diary", (await bgm()).desired === "tension");
   check("closet signature", await clickCmd("押し入れ"));
+  // 初回だけ署名簿の写しの1枚画（ADR-0040）
+  check("signature first-time image",
+    (await imgSrc() || "").includes("takuya_signature") &&
+    await page.evaluate(() =>
+      document.getElementById("portrait-box").hidden));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(200);
+  await shot("63-ch2-signature-first.png");
+  await page.setViewportSize({ width: 900, height: 980 });
   s = await game();
   check("got signature_copy", s.items.includes("signature_copy"));
   check("talk landlady", await clickCmd("はなす：大家"));
+  // 大家さんの立ち絵が出る（ADR-0040）
+  check("landlady portrait", await page.evaluate(() => {
+    const box = document.getElementById("portrait-box");
+    const img = document.getElementById("portrait");
+    return !box.hidden &&
+      (img.getAttribute("src") || "").includes("landlady/normal");
+  }));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(200);
+  await shot("64-ch2-landlady.png");
+  await page.setViewportSize({ width: 900, height: 980 });
 
   check("back to dock", await clickCmd("造船所へ戻る"));
   check("show signature to kubota", await clickCmd("署名簿を見せる"));

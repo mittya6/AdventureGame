@@ -112,19 +112,37 @@ async function main() {
   check("最初はオープニング画面のみ表示",
     await page.locator("#opening-screen").isVisible() &&
     !(await page.locator("#game-screen").isVisible()));
-  const openingH = await page.evaluate(() =>
-    document.getElementById("opening-screen").getBoundingClientRect().height);
+  const openingRect = await page.evaluate(() => {
+    const r = document.getElementById("opening-screen")
+      .getBoundingClientRect();
+    return { h: r.height, w: r.width, left: r.left, right: r.right };
+  });
   await page.click("#start-button");
   await page.waitForTimeout(400);
   check("はじめるでゲーム画面へ切り替わる",
     !(await page.locator("#opening-screen").isVisible()) &&
     await page.locator("#game-screen").isVisible());
   // オープニングの高さはUI含めたゲーム画面全体と揃える（ADR-0033）
-  const gameH = await page.evaluate(() =>
-    document.getElementById("game-screen").getBoundingClientRect().height);
+  const gameRect = await page.evaluate(() => {
+    const r = document.getElementById("game-screen")
+      .getBoundingClientRect();
+    return { h: r.height, w: r.width, left: r.left, right: r.right };
+  });
   check("オープニング高さ＝ゲーム画面全体の高さ",
-    Math.abs(openingH - gameH) <= 1,
-    JSON.stringify({ openingH: Math.round(openingH), gameH: Math.round(gameH) }));
+    Math.abs(openingRect.h - gameRect.h) <= 1,
+    JSON.stringify({ openingH: Math.round(openingRect.h),
+      gameH: Math.round(gameRect.h) }));
+  // オープニングの幅・左右位置もゲーム画面と揃える（ADR-0035）
+  check("オープニング幅・左右位置＝ゲーム画面",
+    Math.abs(openingRect.w - gameRect.w) <= 1 &&
+    Math.abs(openingRect.left - gameRect.left) <= 1 &&
+    Math.abs(openingRect.right - gameRect.right) <= 1,
+    JSON.stringify({ opening: { w: Math.round(openingRect.w),
+        left: Math.round(openingRect.left),
+        right: Math.round(openingRect.right) },
+      game: { w: Math.round(gameRect.w),
+        left: Math.round(gameRect.left),
+        right: Math.round(gameRect.right) } }));
 
   // 1. シーンタイトルの座布団
   const placeStyle = await page.evaluate(() => {
@@ -430,22 +448,46 @@ async function main() {
   await mobile.setViewportSize({ width: 390, height: 844 });
   await mobile.goto(url);
   await mobile.waitForTimeout(600);
+  const mobileOpening = await mobile.evaluate(() => {
+    const r = document.getElementById("opening-screen")
+      .getBoundingClientRect();
+    return { h: Math.round(r.height), w: Math.round(r.width),
+      left: Math.round(r.left), right: Math.round(r.right),
+      bottom: Math.round(r.bottom),
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth };
+  });
+  await mobile.screenshot({
+    path: path.join(ROOT, "verify/56-opening-mobile.png") });
   await mobile.click("#start-button");
   await mobile.waitForTimeout(1500);
   const mobileInfo = await mobile.evaluate(() => {
     const btns = [...document.querySelectorAll("#command-menu button")]
       .map((b) => b.getBoundingClientRect());
+    const g = document.getElementById("game-screen")
+      .getBoundingClientRect();
     return {
       scrollW: document.documentElement.scrollWidth,
       innerW: window.innerWidth,
       twoCol: btns.length === 5 &&
         Math.round(btns[0].y) === Math.round(btns[1].y) &&
         Math.round(btns[2].y) === Math.round(btns[3].y),
+      game: { h: Math.round(g.height), w: Math.round(g.width),
+        left: Math.round(g.left), right: Math.round(g.right),
+        bottom: Math.round(g.bottom) },
     };
   });
   check("スマホ幅390pxで横スクロールなし・2列維持",
     mobileInfo.scrollW <= mobileInfo.innerW && mobileInfo.twoCol,
     JSON.stringify(mobileInfo));
+  check("スマホ幅390px オープニング幅・高さ・左右位置＝ゲーム画面",
+    Math.abs(mobileOpening.w - mobileInfo.game.w) <= 1 &&
+    Math.abs(mobileOpening.h - mobileInfo.game.h) <= 1 &&
+    Math.abs(mobileOpening.left - mobileInfo.game.left) <= 1 &&
+    Math.abs(mobileOpening.right - mobileInfo.game.right) <= 1 &&
+    Math.abs(mobileOpening.bottom - mobileInfo.game.bottom) <= 1 &&
+    mobileOpening.scrollW <= mobileOpening.innerW,
+    JSON.stringify({ mobileOpening, game: mobileInfo.game }));
   await mobile.screenshot({ path: path.join(ROOT, "verify/19-ui-mobile.png") });
 
   // ノートPC 1366x768: フッター通常時とギアパネル展開時の見た目
@@ -456,7 +498,9 @@ async function main() {
   const laptopOpening = await laptopGear.evaluate(() => {
     const r = document.getElementById("opening-screen")
       .getBoundingClientRect();
-    return { h: Math.round(r.height), bottom: Math.round(r.bottom),
+    return { h: Math.round(r.height), w: Math.round(r.width),
+      left: Math.round(r.left), right: Math.round(r.right),
+      bottom: Math.round(r.bottom),
       scrollH: document.documentElement.scrollHeight,
       innerH: window.innerHeight };
   });
@@ -464,12 +508,18 @@ async function main() {
     path: path.join(ROOT, "verify/50-opening-laptop.png") });
   await laptopGear.click("#start-button");
   await laptopGear.waitForTimeout(1200);
-  const laptopFit = await laptopGear.evaluate(() => ({
-    scrollH: document.documentElement.scrollHeight,
-    innerH: window.innerHeight,
-    footerBottom: Math.round(document.getElementById("footer-bar")
-      .getBoundingClientRect().bottom),
-  }));
+  const laptopFit = await laptopGear.evaluate(() => {
+    const g = document.getElementById("game-screen")
+      .getBoundingClientRect();
+    return {
+      scrollH: document.documentElement.scrollHeight,
+      innerH: window.innerHeight,
+      footerBottom: Math.round(document.getElementById("footer-bar")
+        .getBoundingClientRect().bottom),
+      game: { h: Math.round(g.height), w: Math.round(g.width),
+        left: Math.round(g.left), right: Math.round(g.right) },
+    };
+  });
   check("ノートPC 1366x768 フッター通常時スクロールなし",
     laptopFit.scrollH <= laptopFit.innerH &&
     laptopFit.footerBottom <= laptopFit.innerH,
@@ -478,6 +528,11 @@ async function main() {
     Math.abs(laptopOpening.bottom - laptopFit.footerBottom) <= 1 &&
     laptopOpening.scrollH <= laptopOpening.innerH,
     JSON.stringify({ laptopOpening, footerBottom: laptopFit.footerBottom }));
+  check("ノートPC 1366x768 オープニング幅・左右位置＝ゲーム画面",
+    Math.abs(laptopOpening.w - laptopFit.game.w) <= 1 &&
+    Math.abs(laptopOpening.left - laptopFit.game.left) <= 1 &&
+    Math.abs(laptopOpening.right - laptopFit.game.right) <= 1,
+    JSON.stringify({ laptopOpening, game: laptopFit.game }));
   await laptopGear.screenshot({
     path: path.join(ROOT, "verify/51-game-laptop.png") });
   await laptopGear.click("#gear-button");

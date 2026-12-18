@@ -525,12 +525,11 @@ input[type="range"].volume-range::-moz-range-thumb {
  * と揃える。ここは起動直後の概算（情景＋本文141.2＋コマンド3行133＋
  * フッター41＋間隔24）で、シナリオ読み込み後は engine.js の
  * syncOpeningHeight() がゲーム画面の実測値にぴったり合わせる
- * （コマンドの折り返し等で実高さが変わる環境でも一致させるため） */
+ * （コマンドの折り返し等で実高さが変わる環境でも一致させるため）。
+ * 幅もゲーム画面と同じ列（#game の760px列）に揃える（ADR-0035）。
+ * 親要素いっぱいにすれば中央揃えもゲーム画面と一致する */
 #opening-screen {
-  /* ゲーム本編の760px列より広く取り、タイトル画面らしく見せる */
-  width: min(1080px, calc(100vw - 32px));
-  margin-left: 50%;
-  transform: translateX(-50%);
+  width: 100%;
   height: calc(var(--scene-h) + 339.2px);
   display: flex;
   align-items: center;

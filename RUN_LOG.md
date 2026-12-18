@@ -366,3 +366,11 @@
 - 変更：img/character/okabe/{normal,serious,smile}.png、img/character/okabe.png、data/scenario.json（岡部の?vのみ）、tools/tan_okabe.py（新規）、materials/pre-tanned-okabe-2026-12-18/（退避）、adr/0034＋索引、verify/54-okabe-tanned-port.png・55-okabe-before-after.png（新規）。verify実行で既存スクリーンショット類も再生成。
 - 検証：潮見島・港で「日に焼けた顔で篠原を見た」のページを表示し目視確認（verify/54、1366×768、serious表示、srcは `?v=20261218a`）。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 41）。他キャラクター・UI・機能は不変。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-18 オープニング幅をゲーム画面に合わせる（ADR-0035）
+
+- 背景：安田指摘「オープニング画面だけ幅が大きい。幅もゲーム画面と同じ長さに。高さは問題ない」（スクリーンショット2枚付き）。ADR-0033で高さは揃えたが、横幅は1080px上限のままでゲーム画面の760px列より広かった。
+- 実装：`#opening-screen` の幅を `min(1080px, calc(100vw - 32px))`＋中央寄せ（`margin-left: 50%`／`translateX(-50%)`）から `width: 100%` へ。親の `#game`（760px列）いっぱいになるのでゲーム画面と同幅・同じ中央揃え。高さは現状維持（CSS概算＋`syncOpeningHeight()` 実測同期）。
+- 変更：src/style.css、tools/verify-ui.js（オープニング幅・左右位置一致のチェック追加、41→44 PASS。スクリーンショット verify/50-opening-laptop.png 再生成・56-opening-mobile.png 新規）、adr/0035＋索引。verify実行で既存スクリーンショット類も再生成。
+- 検証：1366×768でオープニング幅760px・左303px・右1063pxがゲーム画面と完全一致（高さ623px・下端631px、スクロールなし）。スマホ390×844でも幅374px・左8px・右382px・高さ611pxで一致、横スクロールなし。全verify PASS／FAIL 0（brushup 39／chapter2 42／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 44）。既存機能・UI（ADR-0021／0030／0032／0033／0034）は不変。
+- push・デプロイは未実施（安田の確認待ち）。

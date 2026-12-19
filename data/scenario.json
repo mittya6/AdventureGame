@@ -131,8 +131,7 @@
         }
       ],
       "id": "deduce_ch1",
-      "question": "澪は本当にフェリーで島を出たのか？",
-      "unlockScene": "chapter1_end"
+      "question": "澪は本当にフェリーで島を出たのか？"
     },
     {
       "chapter": "第2章",
@@ -152,8 +151,7 @@
         }
       ],
       "id": "deduce_ch2",
-      "question": "拓也の死と澪の失踪をつなぐものは？",
-      "unlockScene": "chapter2_end"
+      "question": "拓也の死と澪の失踪をつなぐものは？"
     },
     {
       "chapter": "第3章",
@@ -173,8 +171,27 @@
         }
       ],
       "id": "deduce_ch3",
-      "question": "澪はなぜ祭りに現れなかったのか？",
-      "unlockScene": "chapter3_end"
+      "question": "澪はなぜ祭りに現れなかったのか？"
+    },
+    {
+      "chapter": "第4章",
+      "choices": [
+        {
+          "label": "21時58分ごろ",
+          "reply": "（いや、それは十一日の干潮だ。拓也が亡くなったのは十二日の夜だ）"
+        },
+        {
+          "correct": true,
+          "label": "23時12分ごろ",
+          "reply": "（十二日の干潮は23時12分。最終フェリーが出て二時間半後に、砂州は道になる）"
+        },
+        {
+          "label": "渡れる時間はなかった",
+          "reply": "（いや、潮見表をよく見ろ。十二日の干潮は、最終フェリーの後に来ている）"
+        }
+      ],
+      "id": "deduce_tide",
+      "question": "九月十二日の夜、最終フェリー（20時40分）の後に、蜜柑島から鉄浜島へ砂州を歩いて渡れたのは何時ごろか？"
     },
     {
       "chapter": "第4章",
@@ -194,8 +211,7 @@
         }
       ],
       "id": "deduce_ch4",
-      "question": "藤堂のアリバイは本物か？",
-      "unlockScene": "chapter4_end"
+      "question": "藤堂のアリバイは本物か？"
     },
     {
       "chapter": "第5章",
@@ -215,8 +231,7 @@
         }
       ],
       "id": "deduce_ch5",
-      "question": "この事件をほどいたのは何だったか？",
-      "unlockScene": "chapter5_end"
+      "question": "この事件をほどいたのは何だったか？"
     }
   ],
   "items": {
@@ -270,7 +285,7 @@
     },
     "tide_table": {
       "chapter": "第4章",
-      "desc": "港の待合所に貼られていた潮見表。拓也が亡くなった夜、干潮は23時12分。最終フェリーが出た後も、砂州が現れて隣の鉄浜島まで歩いて渡れる時間があった。",
+      "desc": "港の待合所に貼られていた潮見表。九月十日から十三日までの干潮と満潮の時刻：十日 干潮20:31、十一日 干潮21:58、十二日 干潮23:12、十三日 干潮 翌0:20。",
       "foundIn": "蜜柑島・港の待合所",
       "name": "潮見表"
     }
@@ -473,6 +488,30 @@
       ],
       "role": "瀬戸内リゾート開発の専務。事件の黒幕か"
     }
+  },
+  "records": {
+    "ratings": [
+      {
+        "min": 6,
+        "text": "（時刻表も潮も、島の人と同じ目で読めた）",
+        "title": "潮を読む刑事"
+      },
+      {
+        "min": 4,
+        "text": "（迷った夜もあったが、島の人が道を示してくれた）",
+        "title": "島の聞き込み名人"
+      },
+      {
+        "min": 2,
+        "text": "（島のリズムには、まだ少し慣れていない）",
+        "title": "東京から来た刑事"
+      },
+      {
+        "min": 0,
+        "text": "（次の夏は、潮見表を片手に、もう一度この海を巡ろう）",
+        "title": "休暇中の刑事"
+      }
+    ]
   },
   "scenes": {
     "chapter1_end": {
@@ -679,6 +718,10 @@
         {
           "label": "最初から遊ぶ",
           "restart": true
+        },
+        {
+          "extras": true,
+          "label": "おまけを見る"
         }
       ],
       "hideItemsCommand": true,
@@ -709,6 +752,7 @@
         "weather": "clear"
       },
       "place": "フェリー「しおかぜ」甲板・朝",
+      "showRecord": true,
       "theme": {
         "sea": [
           "#3d5a73",
@@ -765,7 +809,6 @@
         },
         {
           "expression": "angry",
-          "goto": "chapter2_end",
           "label": "はなす：久保田源三（署名簿を見せる）",
           "lines": [
             {
@@ -777,11 +820,25 @@
               "text": "「源三さん、署名簿の写しが拓也の部屋に隠されていました。日誌には『澪に預けた』と」"
             },
             "源三は長い間黙って、ドックを見ていた。",
-            "「……拓也は、補助金の帳簿の写しを手に入れとったんじゃ。澪ちゃんは、それを預かって消えた」",
-            "「神楽島の祭りに、地元紙の白石という記者が来る。澪ちゃんは、その子に渡すつもりだったんかもしれん」"
+            "「……拓也は、署名だけを隠しとったんじゃない。もっと大事なもんを、澪ちゃんに預けたはずじゃ」"
           ],
           "requiresItem": "signature_copy",
+          "setFlag": "showed_signature",
           "speaker": "kubota"
+        },
+        {
+          "ask": "deduce_ch2",
+          "goto": "chapter2_end",
+          "label": "すいり：拓也の死と澪の失踪をつなぐもの",
+          "requiresFlag": "showed_signature",
+          "successLines": [
+            {
+              "expression": "angry",
+              "speaker": "kubota",
+              "text": "「……そうじゃ。拓也は、補助金の帳簿の写しを手に入れとった。澪ちゃんは、それを預かって消えた」"
+            },
+            "「神楽島の祭りに、地元紙の白石という記者が来る。澪ちゃんは、その子に渡すつもりだったんかもしれん」"
+          ]
         },
         {
           "goto": "takuya_room",
@@ -1076,10 +1133,11 @@
           "setFlag": "found_trace"
         },
         {
-          "expression": "surprised",
+          "ask": "deduce_ch3",
           "goto": "chapter3_end",
-          "label": "はなす：白石葵（澪の足取り）",
-          "lines": [
+          "label": "すいり：澪はなぜ祭りに現れなかったのか",
+          "requiresFlag": "found_trace",
+          "successLines": [
             {
               "bgm": "festival_night",
               "expression": "surprised",
@@ -1090,9 +1148,7 @@
             },
             "「蜜柑島には、開発予定地があります。明日、藤堂専務が土地取引の立ち会いに来るという話も」",
             "「篠原さん。澪さんを追うなら、蜜柑島です」"
-          ],
-          "requiresFlag": "found_trace",
-          "speaker": "aoi"
+          ]
         },
         {
           "goto": "kagura_festival",
@@ -1221,11 +1277,13 @@
           "requiresFlag": "heard_alibi"
         },
         {
-          "expression": "angry",
+          "ask": "deduce_ch4",
           "goto": "chapter4_end",
           "hideIfFlag": "confronted_todo",
-          "label": "はなす：藤堂誠一（アリバイについて）",
-          "lines": [
+          "label": "すいり：藤堂のアリバイは本物か",
+          "requiresFlag": "sandbar_proof",
+          "setFlag": "confronted_todo",
+          "successLines": [
             {
               "bgm": "tension",
               "expression": "normal",
@@ -1244,10 +1302,7 @@
             "「潮見表と、岡部船長の証言です。あなたはあの夜、鉄浜島へ行けた」",
             "藤堂はしばらく黙り、それから背を向けた。「証拠を持ってきなさい、刑事さん」",
             "（アリバイは崩れた。あとは、澪の持つ帳簿の写しだ）"
-          ],
-          "requiresFlag": "sandbar_proof",
-          "setFlag": "confronted_todo",
-          "speaker": "todo"
+          ]
         }
       ],
       "image": "img/scene/mikan_orchard.png?v=20261216b",
@@ -1289,11 +1344,24 @@
           "label": "しらべる：潮見表",
           "lines": [
             "港の待合所に、潮見表が貼られていた。島の暮らしは、潮のリズムで回っている。",
-            "拓也が亡くなった夜を探す。干潮は――23時12分。",
-            "（最終フェリーは20時40分。だが干潮は、それより後だ）",
+            "【潮見表　蜜柑島・鉄浜島の瀬戸】",
+            "九月十日　　干潮 20:31／満潮 2:44",
+            "九月十一日　干潮 21:58／満潮 4:10",
+            "九月十二日　干潮 23:12／満潮 5:27",
+            "九月十三日　干潮 翌0:20／満潮 6:35",
+            "（拓也が亡くなったのは九月十二日の夜。鉄浜島行きの最終フェリーは20時40分だった）",
             "「潮見表」を手に入れた。"
           ],
           "setFlag": "got_tide"
+        },
+        {
+          "ask": "deduce_tide",
+          "hideIfFlag": "deduce_tide",
+          "label": "すいり：砂州を歩いて渡れた時刻",
+          "requiresItem": "tide_table",
+          "successLines": [
+            "（船長に、砂州を本当に歩いて渡れるのか確かめよう）"
+          ]
         },
         {
           "extraLinesIfFlag": {
@@ -1333,7 +1401,7 @@
             "「……そうか。最終フェリーが出た後でも、人は島を渡れたわけだ」",
             "（藤堂のアリバイは、時刻表の上だけのものだった）"
           ],
-          "requiresItem": "tide_table",
+          "requiresFlag": "deduce_tide",
           "setFlag": "sandbar_proof",
           "speaker": "okabe"
         },
@@ -1434,7 +1502,6 @@
         },
         {
           "expression": "normal",
-          "goto": "chapter1_end",
           "label": "はなす：和子（半券を見せる）",
           "lines": [
             {
@@ -1446,7 +1513,18 @@
               "text": "「この半券、日付が一日ずれています。澪さんは本当に、あの日のフェリーに乗ったんでしょうか」"
             },
             "和子の目に、涙が浮かんだ。",
-            "「やっぱり……。あの子は、島を出てなんかいないんです」",
+            "「やっぱり……。あの子は、島を出てなんかいないんです」"
+          ],
+          "requiresItem": "ticket",
+          "setFlag": "showed_ticket",
+          "speaker": "kazuko"
+        },
+        {
+          "ask": "deduce_ch1",
+          "goto": "chapter1_end",
+          "label": "すいり：澪は本当に島を出たのか",
+          "requiresFlag": "showed_ticket",
+          "successLines": [
             {
               "bgm": "ending",
               "image": "img/scene/sunset.png?v=20261216b",
@@ -1455,9 +1533,7 @@
               "text": "篠原は窓の外を見た。夕日に染まる海と、島々の影。"
             },
             "（澪はまだ、この海のどこかにいる。――事件は、始まったばかりだ）"
-          ],
-          "requiresItem": "ticket",
-          "speaker": "kazuko"
+          ]
         },
         {
           "goto": "port",
@@ -1523,7 +1599,7 @@
           "lines": [
             "フェリーの時刻表、祭りのポスター、造船所の閉鎖を知らせる貼り紙。",
             "「鉄浜造船所、来春をもって閉鎖」――隣の島の造船所だ。島の仕事が、またひとつ消える。",
-            "その隣に、小さな訃報が貼られていた。「大西拓也（26）　鉄浜造船所」――澪の幼馴染で、帰省の直前に作業中の事故で亡くなった青年だ。",
+            "その隣に、小さな訃報が貼られていた。「大西拓也（26）　九月十二日夜　鉄浜造船所にて」――澪の幼馴染で、帰省の直前に作業中の事故で亡くなった青年だ。",
             "祭りのポスターには「潮見島秋祭り」とある。もうすぐだ。"
           ]
         },
@@ -1767,7 +1843,6 @@
         },
         {
           "expression": "smile",
-          "goto": "chapter5_end",
           "label": "はなす：三宅澪",
           "lines": [
             {
@@ -1778,11 +1853,20 @@
               "speaker": "mio",
               "text": "「篠原さん、ありがとうございました。拓也のことも、島のことも、やっと前に進めます」"
             },
-            "「造船所がどうなるかは分からないけど、署名した人たちの声は残ってます。それが、拓也の残したものだから」",
-            "翌朝、篠原は東京へ戻るフェリーに乗った。"
+            "「造船所がどうなるかは分からないけど、署名した人たちの声は残ってます。それが、拓也の残したものだから」"
           ],
           "requiresFlag": "kazuko_reunion",
+          "setFlag": "mio_farewell",
           "speaker": "mio"
+        },
+        {
+          "ask": "deduce_ch5",
+          "goto": "chapter5_end",
+          "label": "すいり：この事件をほどいたのは何だったか",
+          "requiresFlag": "mio_farewell",
+          "successLines": [
+            "翌朝、篠原は東京へ戻るフェリーに乗った。"
+          ]
         },
         {
           "goto": "shiomi_festival",

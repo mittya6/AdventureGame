@@ -1034,3 +1034,37 @@ input[type="range"].volume-range::-moz-range-thumb {
   #opening-text { font-size: calc(17px * var(--text-scale, 1)); }
   #command-menu button { font-size: calc(16px * var(--text-scale, 1)); }
 }
+
+/* ---- 推理の問いとおまけ（ADR-0044） ---- */
+/* 問いに答えている間は、選択肢を1行ずつ全幅で並べる */
+#command-menu.asking button {
+  flex-basis: 100%;
+}
+#command-menu button.choice::before {
+  content: "◇";
+  color: #c9a86a;
+  margin-right: 8px;
+}
+.extras-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.extras-gallery button {
+  padding: 0;
+  border: 1px solid #3a4356;
+  background: none;
+  cursor: pointer;
+}
+.extras-gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.extras-large {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}

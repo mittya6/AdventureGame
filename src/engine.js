@@ -1124,14 +1124,23 @@ function currentIsland() {
   return map && map.sceneIsland ? map.sceneIsland[state.sceneId] : null;
 }
 
-function mapSvg() {
+/* 地図（ADR-0046）: routes は [島A, 島B, 所要の説明]。withLabels で
+ * 航路の中ほどに所要時間を出す（隅に一瞬出す小さな地図では出さない） */
+function routeShort(label) {
+  return String(label || "").replace(/（.*）/, "");
+}
+
+function mapSvg(withLabels) {
   const map = state.data.map;
   const byId = Object.fromEntries(map.islands.map((i) => [i.id, i]));
   const here = currentIsland();
-  const routes = (map.routes || []).map(([a, b]) => {
+  const routes = (map.routes || []).map(([a, b, label]) => {
     const A = byId[a]; const B = byId[b];
     if (!A || !B) return "";
-    return `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="map-route"/>`;
+    const line = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="map-route"/>`;
+    if (!withLabels || !label) return line;
+    const mx = (A.x + B.x) / 2; const my = (A.y + B.y) / 2;
+    return `${line}<text x="${mx}" y="${my - 1.2}" class="map-route-label">${routeShort(label)}</text>`;
   }).join("");
   const islands = map.islands.map((isle) => {
     const visited = [...state.visitedScenes].some(
@@ -1139,7 +1148,7 @@ function mapSvg() {
     const cls = ["map-island",
       isle.id === here ? "current" : "",
       visited ? "visited" : ""].join(" ");
-    return `<g class="${cls}">
+    return `<g class="${cls}" data-island="${isle.id}">
       <ellipse cx="${isle.x}" cy="${isle.y}" rx="13" ry="8"/>
       <text x="${isle.x}" y="${isle.y + 1.5}">${isle.name}</text>
       ${isle.id === here ? `<circle cx="${isle.x}" cy="${isle.y - 9}" r="2.2" class="map-pin"/>` : ""}
@@ -1152,7 +1161,7 @@ function mapSvg() {
 function openMap() {
   openPanel("島々の地図");
   const wrap = document.createElement("div");
-  wrap.innerHTML = mapSvg();
+  wrap.innerHTML = mapSvg(true);
   el.panelBody.appendChild(wrap);
   const map = state.data.map;
   const here = (map.islands || []).find((i) => i.id === currentIsland());
@@ -1163,6 +1172,29 @@ function openMap() {
     ? `現在地：${here.name}（${(scene && scene.place) || ""}）。${here.note || ""}`
     : `現在地：${(scene && scene.place) || ""}`;
   el.panelBody.appendChild(note);
+  // 島の案内（ADR-0046）: 名物・航路と所要時間・時刻表・味わったもの。
+  // 地図の島か下のボタンで切り替える。最初は現在地の島
+  const detail = document.createElement("div");
+  detail.className = "map-detail";
+  const tabs = document.createElement("div");
+  tabs.className = "notebook-tabs";
+  const showIsland = (id) => {
+    [...tabs.children].forEach((b) => b.classList.toggle("active", b.dataset.island === id));
+    renderIslandDetail(detail, id);
+  };
+  (map.islands || []).forEach((isle) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.island = isle.id;
+    b.textContent = isle.name;
+    b.addEventListener("click", () => showIsland(isle.id));
+    tabs.appendChild(b);
+  });
+  wrap.querySelectorAll(".map-island").forEach((g) => {
+    g.addEventListener("click", () => showIsland(g.dataset.island));
+  });
+  el.panelBody.append(tabs, detail);
+  showIsland(here ? here.id : (map.islands[0] || {}).id);
   // 地図から移動：今選べる「いどう」コマンドをそのまま実行できる
   const moves = state.visibleCommands
     .map((cmd, i) => ({ cmd, i }))
@@ -1185,6 +1217,44 @@ function openMap() {
     p.className = "map-note";
     p.textContent = "文章を読み終えたら、地図から移動できる。";
     el.panelBody.appendChild(p);
+  }
+}
+
+function renderIslandDetail(box, id) {
+  const map = state.data.map;
+  const isle = (map.islands || []).find((i) => i.id === id);
+  box.innerHTML = "";
+  if (!isle) return;
+  const byId = Object.fromEntries(map.islands.map((i) => [i.id, i]));
+  const add = (cls, text) => {
+    const p = document.createElement("p");
+    p.className = cls;
+    p.textContent = text;
+    box.appendChild(p);
+  };
+  add("evidence-head", `◆ ${isle.name}`);
+  if (isle.specialty) add("map-line", `名物：${isle.specialty}`);
+  const routes = (map.routes || []).filter(([a, b]) => a === id || b === id);
+  if (routes.length) {
+    add("map-sub", "航路");
+    routes.forEach(([a, b, label]) => {
+      const other = byId[a === id ? b : a];
+      add("map-line", `・${other ? other.name : ""}　${label || ""}`);
+    });
+  }
+  if ((isle.ferry || []).length) {
+    add("map-sub", "フェリー時刻表");
+    isle.ferry.forEach((line) => add("map-line", `・${line}`));
+  }
+  const foods = (isle.foods || []);
+  if (foods.length) {
+    add("map-sub", "味わったもの");
+    const eaten = foods.filter((f) => state.flags.has(f.flag));
+    if (eaten.length) {
+      eaten.forEach((f) => add("map-line", `・${f.text}`));
+    } else {
+      add("map-line backlog-empty", "まだない");
+    }
   }
 }
 

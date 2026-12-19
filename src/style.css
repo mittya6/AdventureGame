@@ -1066,3 +1066,22 @@ input[type="range"].volume-range::-moz-range-thumb {
   width: 100%;
   margin-bottom: 10px;
 }
+
+/* ---- 地図の島の案内（ADR-0046） ---- */
+/* 地図が縦に大きすぎると案内が画面の外に出るので、高さを抑える */
+.map-svg { max-height: min(40vh, 300px); }
+.map-route-label {
+  fill: #d8c493;
+  font-size: 2.7px;
+  text-anchor: middle;
+  letter-spacing: 0.04em;
+}
+.map-island { cursor: pointer; }
+.map-detail { margin: 4px 0 14px; }
+.map-detail p { margin: 0 0 4px; }
+.map-sub {
+  color: #9fb0c3;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  margin-top: 10px !important;
+}

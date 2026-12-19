@@ -337,7 +337,7 @@ async function main() {
   check("flags cleared after restart", s.flags.length === 0, s.flags.join(","));
   check("items cleared after restart", s.items.length === 0, s.items.join(","));
   check("items command back after restart",
-    (await commandLabels()).some((l) => l.includes("もちもの")));
+    (await commandLabels()).some((l) => l.includes("てちょう")));
 
   check("no JS errors", errors.length === 0, errors.join(" | "));
   check("no HTTP errors", bad.length === 0, bad.join(" | "));

@@ -93,6 +93,9 @@ const state = {
   displayedSceneSrc: null,    // 実際に画面に出ている背景画像
   sceneImageRestore: null,    // 初回1枚画の後に戻す情景 { image }（ADR-0036）
   visitedScenes: new Set(),   // 訪れたシーン（地図の既訪表示用）
+  seenCommands: {},     // sceneId -> Set(一度メニューに出したコマンドlabel)（ADR-0043）
+  freshCommands: {},    // sceneId -> Set(後から現れた未選択のコマンドlabel)＝「新」印
+  notebookUnread: false, // 手帳に新しい記録があり、まだ開いていない（ADR-0043）
   mood: null,                 // 現在の時間帯・天気（背景演出）
   ambience: null,             // 現在の環境音ID
 };
@@ -113,6 +116,8 @@ const el = {
   opening: document.getElementById("opening-screen"),
   gameScreen: document.getElementById("game-screen"),
   startButton: document.getElementById("start-button"),
+  continueButton: document.getElementById("continue-button"),
+  continueNote: document.getElementById("continue-note"),
   footerBar: document.getElementById("footer-bar"),
   gearButton: document.getElementById("gear-button"),
   gearPanel: document.getElementById("gear-panel"),
@@ -208,7 +213,18 @@ const TEXT_SPEEDS = [
   { value: 12, label: "はやい" },
   { value: 0, label: "一瞬" },
 ];
-const settings = { textSpeed: 12 }; // 保存値は起動時に hydrateStorage() で反映
+// 文字の大きさ（ADR-0043）。本文・コマンド・パネルの文字に掛ける倍率
+const TEXT_SCALES = [
+  { value: 1, label: "標準" },
+  { value: 1.15, label: "大" },
+  { value: 1.3, label: "特大" },
+];
+const settings = { textSpeed: 12, textScale: 1 }; // 保存値は起動時に hydrateStorage() で反映
+
+function applyTextScale() {
+  document.documentElement.style.setProperty(
+    "--text-scale", String(settings.textScale));
+}
 
 function saveSettings() {
   storageTouched.settings = true;
@@ -476,6 +492,7 @@ const paging = {
   pages: [],       // { text, start, end }（start/end は全文中の位置）
   index: 0,        // 現在ページ
   width: 0,        // 分割時の本文幅（リサイズ検知用）
+  height: 0,       // 分割時の本文枠の高さ（リサイズ検知用、ADR-0043）
   stages: [],      // 文章途中の演出切替 { offset, entry }（ADR-0014）
 };
 
@@ -615,6 +632,7 @@ function measureFits(text, availHeight) {
 function paginateText(full) {
   paging.full = full;
   paging.width = el.textBody.clientWidth;
+  paging.height = el.text.clientHeight;
   const cs = getComputedStyle(el.text);
   const availHeight = el.text.clientHeight -
     parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
@@ -729,18 +747,27 @@ function advanceText() {
 el.text.addEventListener("click", () => advanceText());
 
 /* 幅が変わったら再分割し、読んでいた位置のページへ戻る */
+/* 読んでいた位置を保ったまま再分割する（幅の変化・文字の大きさ変更） */
+function repaginateKeepingPosition() {
+  if (!paging.full || pendingDisplay) return;
+  const offset = paging.pages[paging.index]
+    ? paging.pages[paging.index].start : 0;
+  const wasTyping = !!typewriter.timer;
+  paginateText(paging.full);
+  let index = paging.pages.findIndex((p) => offset < p.end);
+  if (index < 0) index = paging.pages.length - 1;
+  renderPage(index, !wasTyping);
+}
+
 let resizeTimer = null;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    if (!paging.full || el.textBody.clientWidth === paging.width) return;
-    const offset = paging.pages[paging.index]
-      ? paging.pages[paging.index].start : 0;
-    const wasTyping = !!typewriter.timer;
-    paginateText(paging.full);
-    let index = paging.pages.findIndex((p) => offset < p.end);
-    if (index < 0) index = paging.pages.length - 1;
-    renderPage(index, !wasTyping);
+    if (!paging.full) return;
+    // 幅が変わるか、スマホの縦幅で本文の行数が変わったら分け直す（ADR-0043）
+    if (el.textBody.clientWidth === paging.width &&
+        el.text.clientHeight === paging.height) return;
+    repaginateKeepingPosition();
   }, 150);
 });
 
@@ -927,10 +954,32 @@ function restoreSceneImage() {
 
 function itemsCommand() {
   return {
-    label: "もちもの・てちょう（証拠・人物・推理）",
+    // 長いラベルは中身が分かりにくいので短くする（ADR-0043）
+    label: "てちょう",
     system: true, // 既読マーク・ログ対象外のシステムコマンド
     action() { openNotebook("evidence"); },
   };
+}
+
+/* 「新」印（ADR-0043）: そのシーンで一度メニューを出した後に、
+ * フラグや持ち物で新しく現れたコマンドに付ける。選ぶまで残る。
+ * シーンに初めて入ったときのコマンドは全部新しいので付けない。 */
+function updateFreshCommands(sceneId, commands) {
+  const seen = state.seenCommands[sceneId];
+  if (!state.freshCommands[sceneId]) state.freshCommands[sceneId] = new Set();
+  const fresh = state.freshCommands[sceneId];
+  commands.forEach((cmd) => {
+    if (cmd.system) return;
+    if (seen && !seen.has(cmd.label)) fresh.add(cmd.label);
+  });
+  const next = seen || new Set();
+  commands.forEach((cmd) => { if (!cmd.system) next.add(cmd.label); });
+  state.seenCommands[sceneId] = next;
+}
+
+function isFresh(cmd) {
+  const fresh = state.freshCommands[state.sceneId];
+  return !cmd.system && !!fresh && fresh.has(cmd.label) && !isVisited(cmd);
 }
 
 /* ---- 手帳（証拠品・人物メモ・章末の推理） ----
@@ -959,6 +1008,10 @@ function notebookTabs(active) {
 
 function openNotebook(tab) {
   const active = tab || "evidence";
+  if (state.notebookUnread) {
+    state.notebookUnread = false;
+    renderMenu();
+  }
   openPanel("篠原の手帳");
   el.panelBody.appendChild(notebookTabs(active));
   const body = document.createElement("div");
@@ -1143,6 +1196,7 @@ function renderMenu() {
   // 章終了シーンなど、次へ進む一択にしたい場面では「もちもの」も出さない
   if (!scene.hideItemsCommand) state.visibleCommands.push(itemsCommand());
   if (state.selected >= state.visibleCommands.length) state.selected = 0;
+  updateFreshCommands(state.sceneId, state.visibleCommands);
 
   el.menu.innerHTML = "";
   state.visibleCommands.forEach((cmd, i) => {
@@ -1157,6 +1211,18 @@ function renderMenu() {
       mark.setAttribute("aria-hidden", "true");
       btn.appendChild(mark);
       btn.setAttribute("aria-label", `${cmd.label}（選択済み）`);
+    } else if (isFresh(cmd)) {
+      btn.classList.add("fresh");
+      const mark = document.createElement("span");
+      mark.className = "fresh-mark";
+      mark.textContent = "新";
+      mark.setAttribute("aria-hidden", "true");
+      btn.appendChild(mark);
+      btn.setAttribute("aria-label", `${cmd.label}（新しい）`);
+    }
+    if (cmd.system && state.notebookUnread) {
+      btn.classList.add("notebook-unread");
+      btn.setAttribute("aria-label", `${cmd.label}（新しい記録あり）`);
     }
     btn.appendChild(document.createTextNode(cmd.label));
     if (i === state.selected) btn.classList.add("selected");
@@ -1253,6 +1319,7 @@ function enterScene(sceneId, opts) {
     requestBgm(options.bgm !== undefined ? options.bgm : scene.bgm);
   }
   renderMenu();
+  autosave();
 }
 
 function executeCommand(index) {
@@ -1270,6 +1337,9 @@ function executeCommand(index) {
     state.items = [];
     state.visited = {};
     state.visitedScenes = new Set();
+    state.seenCommands = {};
+    state.freshCommands = {};
+    state.notebookUnread = false;
     state.backlog = [];
     state.selected = 0;
     enterScene(state.data.startScene);
@@ -1300,6 +1370,7 @@ function executeCommand(index) {
   if (cmd.setFlag) state.flags.add(cmd.setFlag);
   if (cmd.giveItem && !state.items.includes(cmd.giveItem)) {
     state.items.push(cmd.giveItem);
+    state.notebookUnread = true; // 「てちょう」に印（renderMenu で描く）
     playSe("page"); // 証拠品入手
     showSystemMessage(
       `手帳に記録した：${(state.data.items[cmd.giveItem] || {}).name || cmd.giveItem}`);
@@ -1332,6 +1403,7 @@ function executeCommand(index) {
   });
   requestBgm(cmd.bgm);
   renderMenu();
+  autosave();
 }
 
 /* ---- ギアパネル（ADR-0032） ----
@@ -1459,31 +1531,72 @@ function openSettings() {
   });
   speedRow.append(speedLabel, speed);
 
+  // 文字の大きさ（ADR-0043）。変えたら今のページ位置のまま分け直す
+  const scaleRow = document.createElement("div");
+  scaleRow.className = "settings-row";
+  const scaleLabel = document.createElement("label");
+  scaleLabel.htmlFor = "settings-text-scale";
+  scaleLabel.textContent = "文字の大きさ";
+  const scale = document.createElement("select");
+  scale.id = "settings-text-scale";
+  TEXT_SCALES.forEach((s) => {
+    const opt = document.createElement("option");
+    opt.value = String(s.value);
+    opt.textContent = s.label;
+    if (s.value === settings.textScale) opt.selected = true;
+    scale.appendChild(opt);
+  });
+  scale.addEventListener("change", () => {
+    settings.textScale = Number(scale.value);
+    saveSettings();
+    applyTextScale();
+    repaginateKeepingPosition();
+  });
+  scaleRow.append(scaleLabel, scale);
+
   const note = document.createElement("p");
   note.className = "settings-note";
   note.textContent = "本文をクリックすると、そのページの全文表示→次のページへ進みます。設定はこのブラウザに保存されます。";
 
-  el.panelBody.append(volumeRow, speedRow, note);
+  el.panelBody.append(volumeRow, speedRow, scaleRow, note);
   paintVolumeSlider(volume);
 }
 
-/* ---- セーブ／ロード（1スロット、IndexedDBのみ） ---- */
+/* ---- セーブ／ロード（1スロット、IndexedDBのみ） ----
+ * 手動セーブ（SAVE_KEY）に加えて、場面に入るたび・コマンドを選ぶたびに
+ * 自動セーブ（AUTOSAVE_KEY）する（ADR-0043）。オープニングの
+ * 「つづきから」は、両方のうち新しい方から再開する。
+ * 保存形式は両方同じ。 */
 const SAVE_KEY = "setouchi-miotsukushi-save";
+const AUTOSAVE_KEY = "setouchi-miotsukushi-autosave";
+let gameStarted = false; // 「はじめる／つづきから」の後だけ自動セーブする
 
-async function saveGame() {
-  if (!state.sceneId) return;
-  const visited = {};
-  Object.entries(state.visited).forEach(([sceneId, set]) => {
-    visited[sceneId] = [...set];
+function setsToArrays(obj) {
+  const out = {};
+  Object.entries(obj || {}).forEach(([k, set]) => { out[k] = [...set]; });
+  return out;
+}
+
+function arraysToSets(obj) {
+  const out = {};
+  Object.entries(obj || {}).forEach(([k, arr]) => {
+    out[k] = new Set(Array.isArray(arr) ? arr : []);
   });
-  const data = {
+  return out;
+}
+
+function buildSaveData() {
+  const scene = state.data.scenes[state.sceneId];
+  return {
     version: 1,
     savedAt: new Date().toISOString(),
     sceneId: state.sceneId,
+    place: (scene && scene.place) || "",
+    chapter: (scene && scene.chapter) || "",
     flags: [...state.flags],
     items: state.items.slice(),
     backlog: state.backlog,
-    visited,
+    visited: setsToArrays(state.visited),
     currentLines: state.currentLines,
     sceneImageRestore: state.sceneImageRestore,
     currentSpeaker: state.currentSpeaker,
@@ -1492,8 +1605,15 @@ async function saveGame() {
     bgm: bgm.desired,
     visitedScenes: [...state.visitedScenes],
     ambience: ambience.desired,
+    seenCommands: setsToArrays(state.seenCommands),
+    freshCommands: setsToArrays(state.freshCommands),
+    notebookUnread: state.notebookUnread,
   };
-  if (await idbSet(SAVE_KEY, JSON.stringify(data))) {
+}
+
+async function saveGame() {
+  if (!state.sceneId) return;
+  if (await idbSet(SAVE_KEY, JSON.stringify(buildSaveData()))) {
     const scene = state.data.scenes[state.sceneId];
     showSystemMessage(`セーブした（${(scene && scene.place) || state.sceneId}）`);
   } else {
@@ -1501,25 +1621,54 @@ async function saveGame() {
   }
 }
 
-async function loadGame() {
-  const raw = await idbGet(SAVE_KEY);
-  let data = null;
+/* 自動セーブ。続けて呼ばれても書き込みは最後の1回にまとめる。
+ * 失敗しても何も表示しない（手動セーブがあるため、遊びを止めない） */
+let autosaveTimer = null;
+function autosave() {
+  if (!gameStarted || !state.sceneId) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    idbSet(AUTOSAVE_KEY, JSON.stringify(buildSaveData()));
+  }, 300);
+}
+// ページを閉じる・アプリを切り替える直前にも、待たずに書いておく
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "hidden" || !gameStarted) return;
+  clearTimeout(autosaveTimer);
+  if (state.sceneId) idbSet(AUTOSAVE_KEY, JSON.stringify(buildSaveData()));
+});
+
+async function readSave(key) {
+  const raw = await idbGet(key);
   try {
-    data = JSON.parse(raw || "null");
-  } catch (err) { data = null; }
-  if (!data || !data.sceneId || !state.data.scenes[data.sceneId]) {
-    showSystemMessage("セーブデータがない");
-    return;
-  }
+    const data = JSON.parse(raw || "null");
+    if (!data || !data.sceneId || !state.data ||
+        !state.data.scenes[data.sceneId]) return null;
+    return data;
+  } catch (err) { return null; }
+}
+
+/* 「つづきから」用：手動セーブと自動セーブのうち新しい方 */
+async function newestSave() {
+  const [manual, auto] = await Promise.all([
+    readSave(SAVE_KEY), readSave(AUTOSAVE_KEY),
+  ]);
+  if (!manual) return auto;
+  if (!auto) return manual;
+  return String(auto.savedAt) >= String(manual.savedAt) ? auto : manual;
+}
+
+function restoreSave(data) {
   state.flags = new Set(data.flags || []);
   state.items = (data.items || []).slice();
   state.backlog = Array.isArray(data.backlog) ? data.backlog : [];
-  state.visited = {};
-  Object.entries(data.visited || {}).forEach(([sceneId, labels]) => {
-    state.visited[sceneId] = new Set(labels);
-  });
+  state.visited = arraysToSets(data.visited);
   // 旧セーブには無いので、その場合は現在シーンだけ既訪にする
   state.visitedScenes = new Set(data.visitedScenes || [data.sceneId]);
+  // 旧セーブには「新」印の記録がない。その場合は印なしで始める
+  state.seenCommands = arraysToSets(data.seenCommands);
+  state.freshCommands = arraysToSets(data.freshCommands);
+  state.notebookUnread = !!data.notebookUnread;
   enterScene(data.sceneId, {
     lines: data.currentLines || [],
     speaker: data.currentSpeaker || null,
@@ -1530,6 +1679,16 @@ async function loadGame() {
   });
   // 初回1枚画の表示中にセーブされていたら、戻し先も復元する（ADR-0036）
   state.sceneImageRestore = data.sceneImageRestore || null;
+  if (data.ambience) requestAmbience(data.ambience);
+}
+
+async function loadGame() {
+  const data = await readSave(SAVE_KEY);
+  if (!data) {
+    showSystemMessage("セーブデータがない");
+    return;
+  }
+  restoreSave(data);
   showSystemMessage("ロードした");
 }
 
@@ -1550,6 +1709,10 @@ async function hydrateStorage() {
         settings.textSpeed = saved.textSpeed;
         const speedSelect = document.getElementById("settings-text-speed");
         if (speedSelect) speedSelect.value = String(settings.textSpeed);
+      }
+      if (TEXT_SCALES.some((s) => s.value === saved.textScale)) {
+        settings.textScale = saved.textScale;
+        applyTextScale();
       }
     } catch (err) { /* 壊れていれば既定値で進む */ }
   }
@@ -1732,20 +1895,47 @@ async function boot() {
   // 待っている間にリサイズされていた場合に備え、表示直前にもう一度合わせる
   syncOpeningHeight();
   el.opening.classList.add("is-ready");
-  el.startButton.focus();
+  // 前回の続きがあれば「つづきから」を出す（ADR-0043）
+  const save = await newestSave();
+  if (save && el.opening.hidden === false && !gameStarted) {
+    continueSave = save;
+    el.continueButton.hidden = false;
+    el.continueNote.textContent = `前回：${save.place || ""}`;
+    el.continueNote.hidden = false;
+    el.continueButton.focus();
+  } else {
+    el.startButton.focus();
+  }
 }
 
-el.startButton.addEventListener("click", () => {
+let continueSave = null;
+
+/* オープニングからゲーム画面へ。音楽の再生解禁を兼ねる */
+function leaveOpening() {
   bgm.started = true;
+  gameStarted = true;
   el.opening.hidden = true;
   el.gameScreen.hidden = false;
   el.text.focus(); // Enter／スペースのページ送りをすぐ使えるように
+}
+
+el.startButton.addEventListener("click", () => {
+  leaveOpening();
   playBgm(bgm.desired);
   playAmbience(ambience.desired);
   // オープニングの裏で流れ終わっていた導入文は、開始後に流し直す
   if (!pendingDisplay && !typewriter.timer && state.currentLines.length > 0) {
     renderText(linesToText(state.currentLines));
   }
+  autosave();
+});
+
+el.continueButton.addEventListener("click", () => {
+  if (!continueSave) return;
+  leaveOpening();
+  restoreSave(continueSave);
+  playBgm(bgm.desired);
+  playAmbience(ambience.desired);
 });
 
 boot();

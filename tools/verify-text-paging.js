@@ -107,9 +107,9 @@ async function main() {
     return {
       total: btns.length,
       disabled: btns.filter((b) => b.disabled).length,
-      hasItems: btns.some((b) => b.textContent.includes("もちもの")),
+      hasItems: btns.some((b) => b.textContent.includes("てちょう")),
       itemsDisabled: btns.some((b) =>
-        b.textContent.includes("もちもの") && b.disabled),
+        b.textContent.includes("てちょう") && b.disabled),
       menuClass: document.getElementById("command-menu")
         .classList.contains("commands-disabled"),
       opacity: cs ? Number(cs.opacity) : null,

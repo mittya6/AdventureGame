@@ -11,13 +11,22 @@
 </head>
 <body>
 <main id="game">
-  <!-- オープニング画面：最初にこれだけを表示し、はじめるでゲーム画面へ -->
+  <!-- オープニング画面：プレイ中と同じ列（情景→本文枠→コマンド枠→
+       フッター）で組み、タイトルとはじめるボタンはコマンド選択ボタンの
+       場所に置く（ADR-0042）。最初にこれだけを表示し、はじめるで
+       ゲーム画面へ -->
   <section id="opening-screen" aria-label="オープニング">
+    <div id="opening-scene" aria-hidden="true"></div>
+    <div id="opening-text">
+      <p id="opening-sub">瀬戸内の島々を巡る、コマンド選択式推理アドベンチャー</p>
+      <p id="opening-note">音楽が流れます（フッター右下のギアボタンから消せます）</p>
+    </div>
     <div id="opening-card">
       <p id="opening-title">瀬戸内の澪標</p>
-      <p id="opening-sub">瀬戸内の島々を巡る、コマンド選択式推理アドベンチャー</p>
       <button id="start-button" type="button">はじめる</button>
-      <p id="opening-note">音楽が流れます（フッター右下のギアボタンから消せます）</p>
+    </div>
+    <div id="opening-footer" aria-hidden="true">
+      <span id="opening-footer-title">瀬戸内の澪標</span>
     </div>
   </section>
   <!-- ゲーム画面：画像を一番上に置き、タイトルや各種ボタンはフッターへ -->

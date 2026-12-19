@@ -113,9 +113,13 @@ async function main() {
     await page.locator("#opening-screen").isVisible() &&
     !(await page.locator("#game-screen").isVisible()));
   const openingRect = await page.evaluate(() => {
-    const r = document.getElementById("opening-screen")
-      .getBoundingClientRect();
-    return { h: r.height, w: r.width, left: r.left, right: r.right };
+    const rect = (id) => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      return { h: r.height, w: r.width, left: r.left, right: r.right,
+        top: r.top, bottom: r.bottom };
+    };
+    return { ...rect("opening-screen"), scene: rect("opening-scene"),
+      card: rect("opening-card"), footer: rect("opening-footer") };
   });
   await page.click("#start-button");
   await page.waitForTimeout(400);
@@ -124,9 +128,13 @@ async function main() {
     await page.locator("#game-screen").isVisible());
   // オープニングの高さはUI含めたゲーム画面全体と揃える（ADR-0033）
   const gameRect = await page.evaluate(() => {
-    const r = document.getElementById("game-screen")
-      .getBoundingClientRect();
-    return { h: r.height, w: r.width, left: r.left, right: r.right };
+    const rect = (id) => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      return { h: r.height, w: r.width, left: r.left, right: r.right,
+        top: r.top, bottom: r.bottom };
+    };
+    return { ...rect("game-screen"), scene: rect("scene-view"),
+      commands: rect("command-menu"), footer: rect("footer-bar") };
   });
   check("オープニング高さ＝ゲーム画面全体の高さ",
     Math.abs(openingRect.h - gameRect.h) <= 1,
@@ -143,6 +151,23 @@ async function main() {
       game: { w: Math.round(gameRect.w),
         left: Math.round(gameRect.left),
         right: Math.round(gameRect.right) } }));
+
+  // オープニングもプレイ中と同じ列（ADR-0042）：情景画像は同じ大きさ・
+  // 位置、タイトルとはじめるボタンの枠はコマンド選択ボタンの場所、
+  // フッターも同じ位置で、開始時に跳ねない
+  const sameRect = (a, b) =>
+    Math.abs(a.h - b.h) <= 1 && Math.abs(a.w - b.w) <= 1 &&
+    Math.abs(a.left - b.left) <= 1 && Math.abs(a.top - b.top) <= 1;
+  check("オープニング情景＝プレイ中の情景（大きさ・位置）",
+    sameRect(openingRect.scene, gameRect.scene),
+    JSON.stringify({ opening: openingRect.scene, game: gameRect.scene }));
+  check("タイトル・はじめる枠＝コマンド選択ボタンの場所",
+    sameRect(openingRect.card, gameRect.commands),
+    JSON.stringify({ card: openingRect.card, commands: gameRect.commands }));
+  check("オープニングフッター＝プレイ中のフッター位置",
+    Math.abs(openingRect.footer.top - gameRect.footer.top) <= 1 &&
+    Math.abs(openingRect.footer.bottom - gameRect.footer.bottom) <= 1,
+    JSON.stringify({ opening: openingRect.footer, game: gameRect.footer }));
 
   // 1. シーンタイトルの座布団
   const placeStyle = await page.evaluate(() => {

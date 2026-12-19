@@ -426,3 +426,11 @@
 - 変更：data/scenario.json（landlady の ?v= 更新）、img/character/landlady.png＋landlady/{normal,smile,sad}.png（差し替え）、materials/waist-sheets/landlady-waist-sheet.png（差し替え）、materials/landlady-redesign-staging/（原画）、materials/pre-landlady-redesign-2026-12-19/（旧画像アーカイブ）、adr/0041＋索引、verify/65-kazuko-vs-landlady.png（新規比較）、verify/64-ch2-landlady.png（再生成）。verify実行で既存スクリーンショット類も再生成。
 - 検証：比較画像で和子と別人に見えることを目視確認、「はなす：大家」実画面（1366×768）も確認。全verify PASS／FAIL 0（brushup 39／chapter2 46／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 53）。
 - push・デプロイは未実施（安田の確認待ち）。
+
+## 2026-12-19 オープニングをプレイ中と同じレイアウトへ（ADR-0042）
+
+- 背景：安田指示「オープニング画面は画像をゲーム画面にいっぱいにしてたけど、プレイ中の画像と大きさを同じして。タイトルと始めるボタンのコンポーネントを、ゲーム中のコマンド選択ボタンが配置される場所に配置してほしい」。
+- 実装：オープニングをプレイ中と同じ列（情景→本文枠→コマンド枠→フッター）で組み直し。情景画像（#opening-scene）は #scene-view と同じ大きさ（--scene-h）・枠でフェリー画を情景エリアだけに表示（暗いオーバーレイは外しプレイ中と同じ明るさ）。副題と音楽の注記は本文枠と同じ高さ・見た目の #opening-text へ。タイトルとはじめるボタンの #opening-card はコマンド選択ボタンの場所に置き、flexで残り高さを埋めるため syncOpeningHeight() の実測同期でもコマンドメニューと同じ高さに追従し、情景・本文・フッター位置は崩れない。フッターも #footer-bar と同じ高さ41pxの #opening-footer を置き開始時に跳ねない（ギアは開始後に現れる）。高さ・幅同期（ADR-0033／0035）とちらつき対策（ADR-0037）は維持。
+- 変更：index.html（オープニング構造）、src/style.css（オープニング列レイアウト、スマホ幅調整含む）、tools/verify-ui.js（情景・コマンド枠・フッターの位置一致3チェック追加、53→56 PASS）、adr/0042＋索引、verify/66-opening-vs-game.png（新規比較、1366×768のオープニングとプレイ中を並べたもの）。verify実行で既存スクリーンショット類（50-opening-laptop・56-opening-mobile・10-opening等）も再生成。
+- 検証：1366×768でオープニングとプレイ中を目視確認（情景の大きさ・位置、本文枠、コマンド枠、フッターが一致し、開始時に跳ねない）。スマホ幅390pxでも崩れなし。全verify PASS／FAIL 0（brushup 39／chapter2 46／chapter3 58／chapter4 98／chapter5 140／expression 14／image-order 11／music 24／staged-background 56／storage 20／text-paging 32／ui 56）。
+- push・デプロイは未実施（安田の確認待ち）。

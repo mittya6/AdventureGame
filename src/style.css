@@ -521,23 +521,24 @@ input[type="range"].volume-range::-moz-range-thumb {
 
 /* オープニング画面：モーダルではなく、最初にこれだけを表示する
  * （音楽の再生解禁は「はじめる」クリックが兼ねる）。
- * 高さはUI含めたゲーム画面全体（情景＋本文＋コマンド＋フッター＋間隔）
- * と揃える。ここは起動直後の概算（情景＋本文141.2＋コマンド3行133＋
- * フッター41＋間隔24）で、シナリオ読み込み後は engine.js の
- * syncOpeningHeight() がゲーム画面の実測値にぴったり合わせる
- * （コマンドの折り返し等で実高さが変わる環境でも一致させるため）。
- * 幅もゲーム画面と同じ列（#game の760px列）に揃える（ADR-0035）。
- * 親要素いっぱいにすれば中央揃えもゲーム画面と一致する */
+ * プレイ中と同じ列で組む（ADR-0042）：情景画像は #scene-view と
+ * 同じ大きさ（--scene-h）、副題と注記は本文枠の場所、タイトルと
+ * はじめるボタンはコマンド選択ボタンの場所、フッターも同じ高さで
+ * 置く。開始時の切り替えで各要素の位置が跳ねない。
+ * 全体の高さはUI含めたゲーム画面全体と揃える。ここは起動直後の
+ * 概算（情景＋本文141.2＋コマンド3行133＋フッター41＋間隔24）で、
+ * シナリオ読み込み後は engine.js の syncOpeningHeight() がゲーム
+ * 画面の実測値にぴったり合わせる（コマンドの折り返し等で実高さが
+ * 変わる環境でも一致させるため）。コマンド枠（#opening-card）は
+ * flex で残りを埋めるので、実測高さが概算と違ってもコマンド枠の
+ * 高さだけが追従し、情景・本文・フッターの位置は崩れない。
+ * 幅もゲーム画面と同じ列（#game の760px列）に揃える（ADR-0035） */
 #opening-screen {
   width: 100%;
   height: calc(var(--scene-h) + 339.2px);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #3a4356;
-  background:
-    linear-gradient(rgba(8, 12, 18, 0.42), rgba(8, 12, 18, 0.72)),
-    url("../img/scene/ferry.png") center / cover no-repeat;
+  flex-direction: column;
+  gap: 8px;
   /* 高さの実測同期（syncOpeningHeight）と背景画像の読み込みが終わるまで
    * 隠しておき、確定した寸法で一度だけフェードインさせる。概算高さで
    * 先に見せると、同期のたびに背景（cover）がリサイズしてちらつく
@@ -563,27 +564,64 @@ input[type="range"].volume-range::-moz-range-thumb {
   display: none;
 }
 
-#opening-card {
+/* 情景：プレイ中の #scene-view と同じ大きさ・枠 */
+#opening-scene {
+  flex: 0 0 auto;
+  height: var(--scene-h);
+  border: 1px solid #3a4356;
+  background: url("../img/scene/ferry.png") center / cover no-repeat;
+}
+
+/* 本文枠の場所：副題と音楽の注記。#text-window と同じ高さ・見た目 */
+#opening-text {
+  flex: 0 0 auto;
+  height: calc(1.8em * 4 + 26px); /* #text-window と同じ4行分 */
+  font-size: 16px;
+  background: #171e29;
+  border: 1px solid #3a4356;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
-  padding: 44px 52px;
+}
+
+#opening-sub {
+  color: #c7d3e2;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  margin: 0;
+}
+
+#opening-note {
+  color: #b3c2d4;
+  font-size: 12px;
+  margin: 14px 0 0;
+}
+
+/* コマンド選択ボタンの場所：タイトルとはじめるボタンのコンポーネント。
+ * 高さは残り（＝実測ではコマンドメニューと同じ高さ）を埋める */
+#opening-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 20px;
   border: 1px solid rgba(201, 168, 106, 0.65);
   background: rgba(16, 22, 32, 0.78);
 }
 
 #opening-title {
-  font-size: 38px;
+  font-size: 34px;
   letter-spacing: 0.4em;
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   text-indent: 0.4em;
   color: #fff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
-}
-
-#opening-sub {
-  color: #c7d3e2;
-  font-size: 14px;
-  letter-spacing: 0.1em;
-  margin: 0 0 30px;
 }
 
 #start-button {
@@ -594,7 +632,7 @@ input[type="range"].volume-range::-moz-range-thumb {
   background: #2b3a50;
   color: #fff;
   border: 1px solid #c9a86a;
-  padding: 12px 44px;
+  padding: 10px 44px;
   cursor: pointer;
 }
 
@@ -602,10 +640,21 @@ input[type="range"].volume-range::-moz-range-thumb {
   background: #36496a;
 }
 
-#opening-note {
-  color: #b3c2d4;
-  font-size: 12px;
-  margin: 18px 0 0;
+/* フッターの場所：#footer-bar と同じ高さ（枠線1＋余白6＋中身34）で、
+ * 開始時に本物のフッターへ跳ねずに切り替わる。ギアは開始後に現れる */
+#opening-footer {
+  flex: 0 0 auto;
+  height: 41px;
+  border-top: 1px solid #3a4356;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+}
+
+#opening-footer-title {
+  font-size: 18px;
+  letter-spacing: 0.3em;
+  white-space: nowrap;
 }
 
 /* ログ／設定パネル */
@@ -721,7 +770,13 @@ input[type="range"].volume-range::-moz-range-thumb {
   /* 概算：情景＋本文132＋コマンド（折り返し込み）182＋フッター41＋間隔24。
    * 実測への一致は syncOpeningHeight() が行う */
   #opening-screen { height: calc(var(--scene-h) + 379px); }
-  #opening-title { font-size: 30px; }
+  #opening-title { font-size: 28px; margin-bottom: 12px; }
+  #opening-text {
+    font-size: 15px;
+    height: calc(1.8em * 4 + 24px); /* スマホの #text-window と同じ */
+  }
+  #opening-sub { font-size: 13.5px; }
+  #opening-footer-title { font-size: 16px; letter-spacing: 0.2em; }
   /* スマホでもデスクトップと同じ顔ズーム（176%／下へ89%）にする。
    * 場所ラベルは人物より手前に描かれるので文字は読める */
   #portrait-box { height: 176%; bottom: -89%; }
@@ -738,7 +793,7 @@ input[type="range"].volume-range::-moz-range-thumb {
   }
   #footer-main { gap: 4px 10px; }
   #chapter-label { font-size: 11.5px; }
-  #opening-card { padding: 34px 22px; }
+  #opening-card { padding: 10px 14px; }
 }
 
 /* ---- ブラッシュアップ（ADR-0029）: 背景の動き・手帳・地図 ---- */

@@ -96,6 +96,8 @@ const state = {
   seenCommands: {},     // sceneId -> Set(一度メニューに出したコマンドlabel)（ADR-0043）
   freshCommands: {},    // sceneId -> Set(後から現れた未選択のコマンドlabel)＝「新」印
   notebookUnread: false, // 手帳に新しい記録があり、まだ開いていない（ADR-0043）
+  asking: null,         // 推理の問いに答えている最中 { id, sceneId, label }（ADR-0044）
+  firstAnswers: {},     // 推理ID -> 最初の答えが正解だったか（ADR-0044）
   mood: null,                 // 現在の時間帯・天気（背景演出）
   ambience: null,             // 現在の環境音ID
 };
@@ -118,6 +120,7 @@ const el = {
   startButton: document.getElementById("start-button"),
   continueButton: document.getElementById("continue-button"),
   continueNote: document.getElementById("continue-note"),
+  extrasButton: document.getElementById("extras-button"),
   footerBar: document.getElementById("footer-bar"),
   gearButton: document.getElementById("gear-button"),
   gearPanel: document.getElementById("gear-panel"),
@@ -988,8 +991,10 @@ function isFresh(cmd) {
  * （フラグ・証拠で増える）、推理は deductions（章末シーン到達で解禁）。
  * 誤答は篠原の独白で突っ込み、正答はフラグに記録する（結末は変えない）。 */
 function deductionUnlocked(ded) {
-  return state.visitedScenes.has(ded.unlockScene) ||
-    state.sceneId === ded.unlockScene;
+  // 答えたことのある推理（正解・途中とも）を手帳に出す（ADR-0044）
+  return state.flags.has(ded.id) ||
+    Object.prototype.hasOwnProperty.call(state.firstAnswers, ded.id) ||
+    !!(state.asking && state.asking.id === ded.id);
 }
 
 function notebookTabs(active) {
@@ -1070,10 +1075,11 @@ function openNotebook(tab) {
     return;
   }
 
-  // 推理タブ
+  // 推理タブ（ADR-0044）: 推理は本筋の「すいり」コマンドで答える。
+  // 手帳では、答えた推理とその結果を見返せる（ここでは答え直せない）
   const deds = (state.data.deductions || []).filter(deductionUnlocked);
   if (deds.length === 0) {
-    body.innerHTML = "<p class=\"backlog-empty\">章の終わりに、ここで推理を整理できる。</p>";
+    body.innerHTML = "<p class=\"backlog-empty\">推理はまだない。手がかりがそろうと「すいり」のコマンドが現れる。</p>";
     return;
   }
   deds.forEach((ded) => {
@@ -1085,24 +1091,18 @@ function openNotebook(tab) {
     head.textContent = `【${ded.chapter}の推理】${ded.question}` +
       (solved ? "　✓" : "");
     div.appendChild(head);
-    const reply = document.createElement("p");
-    reply.className = "deduction-reply";
-    ded.choices.forEach((choice) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "deduction-choice";
-      btn.textContent = choice.label;
-      btn.addEventListener("click", () => {
-        reply.textContent = choice.reply || "";
-        if (choice.correct) {
-          state.flags.add(ded.id);
-          head.textContent = `【${ded.chapter}の推理】${ded.question}　✓`;
-          playSe("page");
-        }
-      });
-      div.appendChild(btn);
-    });
-    div.appendChild(reply);
+    const p = document.createElement("p");
+    p.className = "deduction-reply";
+    if (solved) {
+      const correct = ded.choices.find((c) => c.correct) || {};
+      const first = state.firstAnswers[ded.id];
+      p.textContent = `答え：${correct.label || ""}` +
+        (first === true ? "（最初の答えで正解）"
+          : first === false ? "（考え直して正解）" : "");
+    } else {
+      p.textContent = "まだ答えが出ていない。";
+    }
+    div.appendChild(p);
     body.appendChild(div);
   });
 }
@@ -1193,16 +1193,29 @@ function showMapToast() {
 
 function renderMenu() {
   const scene = state.data.scenes[state.sceneId];
-  state.visibleCommands = (scene.commands || []).filter(commandVisible);
-  // 章終了シーンなど、次へ進む一択にしたい場面では「もちもの」も出さない
-  if (!scene.hideItemsCommand) state.visibleCommands.push(itemsCommand());
+  const ded = state.asking && findDeduction(state.asking.id);
+  if (ded) {
+    // 推理の問いに答えている間は、コマンドの代わりに選択肢を出す（ADR-0044）
+    state.visibleCommands = ded.choices.map((choice) => ({
+      label: choice.label, choice, system: true,
+    }));
+    state.visibleCommands.push({
+      label: "もう少し調べる", cancelAsk: true, system: true,
+    });
+  } else {
+    state.visibleCommands = (scene.commands || []).filter(commandVisible);
+    // 章終了シーンなど、次へ進む一択にしたい場面では「もちもの」も出さない
+    if (!scene.hideItemsCommand) state.visibleCommands.push(itemsCommand());
+  }
   if (state.selected >= state.visibleCommands.length) state.selected = 0;
   updateFreshCommands(state.sceneId, state.visibleCommands);
 
   el.menu.innerHTML = "";
+  el.menu.classList.toggle("asking", !!ded);
   state.visibleCommands.forEach((cmd, i) => {
     const btn = document.createElement("button");
     btn.type = "button";
+    if (cmd.choice) btn.classList.add("choice");
     const visited = !cmd.system && isVisited(cmd);
     if (visited) {
       btn.classList.add("visited");
@@ -1274,7 +1287,12 @@ function enterScene(sceneId, opts) {
   const portrait = portraitPlan(
     options.speaker !== undefined ? options.speaker : scene.speaker,
     options.expression !== undefined ? options.expression : scene.expression);
-  const lines = options.lines !== undefined ? options.lines : scene.lines;
+  let lines = options.lines !== undefined ? options.lines : scene.lines;
+  // エンディングでは推理の記録を本文の後ろに付け、おまけを開く（ADR-0044）
+  if (scene.showRecord && options.log !== false) {
+    lines = [...(lines || []), ...recordLines()];
+    markCleared();
+  }
   // 文章途中に演出切替（ADR-0014）がある場合は、移動先シーンの背景・場所・
   // BGMを最初に適用せず、演出指定の行が決める（例: 民宿で話してから夕景へ）。
   const stages = collectStages(lines);
@@ -1321,6 +1339,8 @@ function enterScene(sceneId, opts) {
   }
   renderMenu();
   autosave();
+  // 章の最初の場面に入ったら、章えらび用にその時点を残す（ADR-0044）
+  if (gameStarted && options.log !== false) recordCheckpoint(buildSaveData());
 }
 
 function executeCommand(index) {
@@ -1332,6 +1352,18 @@ function executeCommand(index) {
     cmd.action();
     return;
   }
+  if (cmd.choice) {
+    answerQuestion(cmd.choice);
+    return;
+  }
+  if (cmd.cancelAsk) {
+    cancelQuestion();
+    return;
+  }
+  if (cmd.extras) {
+    openExtras();
+    return;
+  }
   if (cmd.restart) {
     // 最初から遊ぶ：進行状態を初期化して開始シーンへ戻る（セーブスロットは残す）
     state.flags = new Set();
@@ -1341,6 +1373,8 @@ function executeCommand(index) {
     state.seenCommands = {};
     state.freshCommands = {};
     state.notebookUnread = false;
+    state.asking = null;
+    state.firstAnswers = {};
     state.backlog = [];
     state.selected = 0;
     enterScene(state.data.startScene);
@@ -1360,6 +1394,20 @@ function executeCommand(index) {
     cmdLines = withFirstTimeFurigana(cmdLines, cmd.firstTimeFurigana);
   }
   const showFirstTimeImage = firstTime && !!cmd.firstTimeImage;
+  if (showFirstTimeImage) recordGalleryImage(cmd.firstTimeImage);
+  if (cmd.ask) {
+    // 推理の問い（ADR-0044）。答えが正しければ、このコマンドの
+    // setFlag／giveItem／goto と successLines が実行される
+    startQuestion(cmd, cmdLines);
+    return;
+  }
+  applyCommandOutcome(cmd, cmdLines, showFirstTimeImage);
+}
+
+/* コマンドの結果（フラグ・証拠・移動・本文表示）を実行する。
+ * 推理の正解時（answerQuestion）からも使う */
+function applyCommandOutcome(cmd, linesIn, showFirstTimeImage) {
+  let cmdLines = linesIn;
   if (showFirstTimeImage) {
     const dest = cmd.goto ? state.data.scenes[cmd.goto] : null;
     cmdLines = withFirstTimeImage(
@@ -1405,6 +1453,217 @@ function executeCommand(index) {
   requestBgm(cmd.bgm);
   renderMenu();
   autosave();
+}
+
+/* ---- 推理の問い（ADR-0044） ----
+ * 「すいり」コマンド（ask: 推理ID）で、本文に問いを出し、コマンドの
+ * 代わりに選択肢を並べる。誤答は篠原の独白（choice.reply）で突っ込み、
+ * もう一度選べる。正答でそのコマンドの結果（setFlag／giveItem／goto）を
+ * 実行し、reply と successLines を本文に流す。最初の答えが正解だったかは
+ * firstAnswers に記録し、エンディングの記録に使う。
+ * 「もう少し調べる」で問いを閉じて、調べ直してから戻れる（詰まない）。 */
+function findDeduction(id) {
+  return (state.data.deductions || []).find((d) => d.id === id) || null;
+}
+
+function startQuestion(cmd, cmdLines) {
+  const ded = findDeduction(cmd.ask);
+  if (!ded) {
+    applyCommandOutcome(cmd, cmdLines, false);
+    return;
+  }
+  restoreSceneImage();
+  state.asking = { id: ded.id, sceneId: state.sceneId, label: cmd.label };
+  state.selected = 0;
+  const portrait = portraitPlan(cmd.speaker || null, cmd.expression);
+  showLines([...cmdLines, `【推理】${ded.question}`], {
+    images: [portrait.src],
+    applyImages: portrait.apply,
+  });
+  requestBgm(cmd.bgm);
+  renderMenu();
+  autosave();
+}
+
+function answerQuestion(choice) {
+  const ded = state.asking && findDeduction(state.asking.id);
+  if (!ded) {
+    state.asking = null;
+    renderMenu();
+    return;
+  }
+  pushBacklog("", `▶ ${choice.label}`);
+  if (!Object.prototype.hasOwnProperty.call(state.firstAnswers, ded.id)) {
+    state.firstAnswers[ded.id] = !!choice.correct;
+  }
+  if (!choice.correct) {
+    const portrait = portraitPlan(null);
+    // 問いをもう一度出しておく（選択肢だけ残ると何を問われているか見失う）
+    showLines([choice.reply || "（いや、違う）", "（もう一度、考え直そう）",
+      `【推理】${ded.question}`], {
+      images: [portrait.src],
+      applyImages: portrait.apply,
+    });
+    renderMenu();
+    autosave();
+    return;
+  }
+  state.flags.add(ded.id);
+  playSe("page");
+  const scene = state.data.scenes[state.asking.sceneId];
+  const cmd = scene &&
+    (scene.commands || []).find((c) => c.label === state.asking.label);
+  state.asking = null;
+  state.selected = 0;
+  const lines = [...(choice.reply ? [choice.reply] : []),
+    ...((cmd && cmd.successLines) || [])];
+  if (!cmd) {
+    showLines(lines);
+    renderMenu();
+    autosave();
+    return;
+  }
+  applyCommandOutcome(cmd, lines, false);
+}
+
+function cancelQuestion() {
+  state.asking = null;
+  state.selected = 0;
+  const portrait = portraitPlan(null);
+  showLines(["（もう少し、手がかりを確かめてからにしよう）"], {
+    images: [portrait.src],
+    applyImages: portrait.apply,
+  });
+  renderMenu();
+  autosave();
+}
+
+/* エンディングの推理の記録（ADR-0044）。showRecord の付いたシーンの
+ * 本文の後ろに付ける。評価は data の records.ratings（min 以上で一番上） */
+function recordLines() {
+  const deds = state.data.deductions || [];
+  const n = deds.filter((d) => state.firstAnswers[d.id] === true).length;
+  const ratings = ((state.data.records || {}).ratings || [])
+    .filter((r) => n >= r.min)
+    .sort((a, b) => b.min - a.min);
+  const lines = ["", `推理の記録：最初の答えで正解 ${n}／${deds.length}`];
+  if (ratings[0]) {
+    lines.push(`評価：${ratings[0].title}`);
+    if (ratings[0].text) lines.push(ratings[0].text);
+  }
+  return lines;
+}
+
+/* ---- おまけ（ADR-0044）: 章えらび・1枚画・音楽 ----
+ * クリア後に開ける。章の始まりの状態（checkpoints）、見た1枚画
+ * （gallery）、クリア済みか（cleared）を、セーブとは別のキーに残す。
+ * 「最初から遊ぶ」でも消えない。 */
+const EXTRAS_KEY = "setouchi-miotsukushi-extras";
+const extras = { cleared: false, gallery: [], checkpoints: {} };
+let extrasPrevBgm = null;
+
+function saveExtras() {
+  idbSet(EXTRAS_KEY, JSON.stringify(extras));
+}
+
+function updateExtrasButton() {
+  if (el.extrasButton) el.extrasButton.hidden = !extras.cleared;
+}
+
+function recordGalleryImage(src) {
+  if (!src || extras.gallery.includes(src)) return;
+  extras.gallery.push(src);
+  saveExtras();
+}
+
+function markCleared() {
+  if (extras.cleared) return;
+  extras.cleared = true;
+  saveExtras();
+  updateExtrasButton();
+}
+
+/* 章の始まり：その章で最初の自動セーブを、章えらび用に残す */
+function recordCheckpoint(data) {
+  if (!data.chapter || extras.checkpoints[data.chapter] || state.asking) return;
+  extras.checkpoints[data.chapter] = { ...data, backlog: [] };
+  saveExtras();
+}
+
+function chapterNumber(title) {
+  const m = /第(\d+)章/.exec(title || "");
+  return m ? Number(m[1]) : 99;
+}
+
+function openExtras(view) {
+  if (extrasPrevBgm === null) extrasPrevBgm = bgm.desired;
+  openPanel("おまけ");
+  if (view && view.image) {
+    const img = document.createElement("img");
+    img.className = "extras-large";
+    img.src = view.image;
+    img.alt = "";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "deduction-choice";
+    back.textContent = "一覧に戻る";
+    back.addEventListener("click", () => openExtras());
+    el.panelBody.append(img, back);
+    return;
+  }
+  const section = (title) => {
+    const h = document.createElement("p");
+    h.className = "evidence-head";
+    h.textContent = title;
+    el.panelBody.appendChild(h);
+  };
+  section("章をえらんで遊ぶ");
+  const chapters = Object.keys(extras.checkpoints)
+    .sort((a, b) => chapterNumber(a) - chapterNumber(b));
+  if (!chapters.length) {
+    const p = document.createElement("p");
+    p.className = "backlog-empty";
+    p.textContent = "まだない。";
+    el.panelBody.appendChild(p);
+  }
+  chapters.forEach((title) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "deduction-choice";
+    btn.textContent = title;
+    btn.addEventListener("click", () => {
+      extrasPrevBgm = null;
+      closePanel();
+      restoreSave(extras.checkpoints[title]);
+      showSystemMessage(`${title}の始まりから`);
+    });
+    el.panelBody.appendChild(btn);
+  });
+  section("1枚画");
+  const grid = document.createElement("div");
+  grid.className = "extras-gallery";
+  extras.gallery.forEach((src) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "1枚画を大きく見る");
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    btn.appendChild(img);
+    btn.addEventListener("click", () => openExtras({ image: src }));
+    grid.appendChild(btn);
+  });
+  if (!extras.gallery.length) grid.textContent = "まだない。";
+  el.panelBody.appendChild(grid);
+  section("音楽");
+  Object.entries(state.data.music || {}).forEach(([id, def]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "deduction-choice";
+    btn.textContent = `♪ ${def.name || id}`;
+    btn.addEventListener("click", () => requestBgm(id));
+    el.panelBody.appendChild(btn);
+  });
 }
 
 /* ---- ギアパネル（ADR-0032） ----
@@ -1459,6 +1718,12 @@ function openPanel(title) {
 
 function closePanel() {
   el.panelOverlay.hidden = true;
+  // おまけで曲を聴いていたら、場面の曲に戻す（ADR-0044）
+  if (extrasPrevBgm !== null) {
+    const prev = extrasPrevBgm;
+    extrasPrevBgm = null;
+    if (prev) requestBgm(prev);
+  }
 }
 
 el.panelClose.addEventListener("click", closePanel);
@@ -1613,6 +1878,8 @@ function buildSaveData() {
     // そのとき見えていた背景と場所を出せるように残す
     displayedScene: state.displayedSceneSrc,
     placeText: el.place.textContent,
+    asking: state.asking,
+    firstAnswers: state.firstAnswers,
   };
 }
 
@@ -1680,6 +1947,8 @@ function restoreSave(data) {
     state.displayedSceneSrc = data.displayedScene;
   }
   if (data.placeText !== undefined) el.place.textContent = data.placeText;
+  state.asking = data.asking || null;
+  state.firstAnswers = { ...(data.firstAnswers || {}) };
   enterScene(data.sceneId, {
     lines: data.currentLines || [],
     speaker: data.currentSpeaker || null,
@@ -1709,9 +1978,19 @@ async function loadGame() {
  * 設定・音量を変えていたら、その新しい値を優先して上書きしない。
  * セーブはロード時に読むのでここでは触らない。 */
 async function hydrateStorage() {
-  const [idbSettings, idbAudio] = await Promise.all([
-    idbGet(SETTINGS_KEY), idbGet(AUDIO_KEY),
+  const [idbSettings, idbAudio, idbExtras] = await Promise.all([
+    idbGet(SETTINGS_KEY), idbGet(AUDIO_KEY), idbGet(EXTRAS_KEY),
   ]);
+
+  if (idbExtras) {
+    try {
+      const saved = JSON.parse(idbExtras);
+      extras.cleared = !!saved.cleared;
+      extras.gallery = Array.isArray(saved.gallery) ? saved.gallery : [];
+      extras.checkpoints = saved.checkpoints || {};
+      updateExtrasButton();
+    } catch (err) { /* 壊れていれば空で進む */ }
+  }
 
   if (idbSettings && !storageTouched.settings) {
     try {
@@ -1744,6 +2023,7 @@ document.getElementById("backlog-button").addEventListener("click", openBacklog)
 document.getElementById("save-button").addEventListener("click", saveGame);
 document.getElementById("load-button").addEventListener("click", loadGame);
 document.getElementById("settings-button").addEventListener("click", openSettings);
+el.extrasButton.addEventListener("click", () => openExtras());
 
 // 検証・デバッグ用に現在の進行状態を公開する
 window.__gameState = () => ({
@@ -1932,6 +2212,7 @@ function leaveOpening() {
 
 el.startButton.addEventListener("click", () => {
   leaveOpening();
+  recordCheckpoint(buildSaveData()); // 第1章の始まり
   playBgm(bgm.desired);
   playAmbience(ambience.desired);
   // オープニングの裏で流れ終わっていた導入文は、開始後に流し直す

@@ -1498,7 +1498,9 @@ function answerQuestion(choice) {
   }
   if (!choice.correct) {
     const portrait = portraitPlan(null);
-    showLines([choice.reply || "（いや、違う）", "（もう一度、考え直そう）"], {
+    // 問いをもう一度出しておく（選択肢だけ残ると何を問われているか見失う）
+    showLines([choice.reply || "（いや、違う）", "（もう一度、考え直そう）",
+      `【推理】${ded.question}`], {
       images: [portrait.src],
       applyImages: portrait.apply,
     });

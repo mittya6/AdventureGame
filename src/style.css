@@ -1036,10 +1036,8 @@ input[type="range"].volume-range::-moz-range-thumb {
 }
 
 /* ---- 推理の問いとおまけ（ADR-0044） ---- */
-/* 問いに答えている間は、選択肢を1行ずつ全幅で並べる */
-#command-menu.asking button {
-  flex-basis: 100%;
-}
+/* 問いの選択肢はコマンドと同じ2列（全幅にすると行が増え、
+ * ノートPCで画面の下にはみ出すため） */
 #command-menu button.choice::before {
   content: "◇";
   color: #c9a86a;

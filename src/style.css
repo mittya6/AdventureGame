@@ -790,7 +790,9 @@ input[type="range"].volume-range::-moz-range-thumb {
 }
 
 .settings-row label {
-  flex: 0 0 110px;
+  flex: 0 0 auto;
+  min-width: 110px;
+  white-space: nowrap; /* 文字を大きくしても項目名を折り返さない */
   color: #c7d3e2;
   letter-spacing: 0.08em;
 }

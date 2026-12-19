@@ -957,6 +957,7 @@ function itemsCommand() {
     // 長いラベルは中身が分かりにくいので短くする（ADR-0043）
     label: "てちょう",
     system: true, // 既読マーク・ログ対象外のシステムコマンド
+    notebook: true, // 新しい記録の印はこのコマンドだけに付ける
     action() { openNotebook("evidence"); },
   };
 }
@@ -1220,7 +1221,7 @@ function renderMenu() {
       btn.appendChild(mark);
       btn.setAttribute("aria-label", `${cmd.label}（新しい）`);
     }
-    if (cmd.system && state.notebookUnread) {
+    if (cmd.notebook && state.notebookUnread) {
       btn.classList.add("notebook-unread");
       btn.setAttribute("aria-label", `${cmd.label}（新しい記録あり）`);
     }
@@ -1608,6 +1609,10 @@ function buildSaveData() {
     seenCommands: setsToArrays(state.seenCommands),
     freshCommands: setsToArrays(state.freshCommands),
     notebookUnread: state.notebookUnread,
+    // 文章途中で背景が切り替わる場面（ADR-0014）の途中から再開しても、
+    // そのとき見えていた背景と場所を出せるように残す
+    displayedScene: state.displayedSceneSrc,
+    placeText: el.place.textContent,
   };
 }
 
@@ -1669,6 +1674,12 @@ function restoreSave(data) {
   state.seenCommands = arraysToSets(data.seenCommands);
   state.freshCommands = arraysToSets(data.freshCommands);
   state.notebookUnread = !!data.notebookUnread;
+  if (data.displayedScene) {
+    el.sceneImage.src = data.displayedScene;
+    el.sceneImage.hidden = false;
+    state.displayedSceneSrc = data.displayedScene;
+  }
+  if (data.placeText !== undefined) el.place.textContent = data.placeText;
   enterScene(data.sceneId, {
     lines: data.currentLines || [],
     speaker: data.currentSpeaker || null,

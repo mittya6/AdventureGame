@@ -96,7 +96,8 @@ const state = {
   seenCommands: {},     // sceneId -> Set(一度メニューに出したコマンドlabel)（ADR-0043）
   freshCommands: {},    // sceneId -> Set(後から現れた未選択のコマンドlabel)＝「新」印
   notebookUnread: false, // 手帳に新しい記録があり、まだ開いていない（ADR-0043）
-  asking: null,         // 推理の問いに答えている最中 { id, sceneId, label }（ADR-0044）
+  asking: null,         // 推理の問いに答えている最中 { id, sceneId, label, outcome }（ADR-0044）
+  showing: null,        // 「みせる」で証拠品を選んでいる最中 { sceneId, label }（ADR-0045）
   firstAnswers: {},     // 推理ID -> 最初の答えが正解だったか（ADR-0044）
   mood: null,                 // 現在の時間帯・天気（背景演出）
   ambience: null,             // 現在の環境音ID
@@ -1025,8 +1026,18 @@ function openNotebook(tab) {
   el.panelBody.appendChild(body);
 
   if (active === "evidence") {
+    const hint = currentHint();
+    if (hint) {
+      const p = document.createElement("p");
+      p.className = "notebook-hint";
+      p.textContent = `いま気になっていること：${hint}`;
+      body.appendChild(p);
+    }
     if (state.items.length === 0) {
-      body.innerHTML = "<p class=\"backlog-empty\">まだ証拠品はない。聞き込みと調べ物で集まっていく。</p>";
+      const p = document.createElement("p");
+      p.className = "backlog-empty";
+      p.textContent = "まだ証拠品はない。聞き込みと調べ物で集まっていく。";
+      body.appendChild(p);
       return;
     }
     state.items.forEach((id) => {
@@ -1194,7 +1205,15 @@ function showMapToast() {
 function renderMenu() {
   const scene = state.data.scenes[state.sceneId];
   const ded = state.asking && findDeduction(state.asking.id);
-  if (ded) {
+  const showCmd = !ded && state.showing &&
+    (scene.commands || []).find((c) => c.label === state.showing.label);
+  if (showCmd) {
+    // 「みせる」の間は、コマンドの代わりに持っている証拠品を並べる（ADR-0045）
+    state.visibleCommands = state.items.map((id) => ({
+      label: (state.data.items[id] || {}).name || id, showItem: id, system: true,
+    }));
+    state.visibleCommands.push({ label: "やめる", cancelShow: true, system: true });
+  } else if (ded) {
     // 推理の問いに答えている間は、コマンドの代わりに選択肢を出す（ADR-0044）
     state.visibleCommands = ded.choices.map((choice) => ({
       label: choice.label, choice, system: true,
@@ -1360,6 +1379,14 @@ function executeCommand(index) {
     cancelQuestion();
     return;
   }
+  if (cmd.showItem) {
+    showItemTo(cmd.showItem);
+    return;
+  }
+  if (cmd.cancelShow) {
+    cancelShow();
+    return;
+  }
   if (cmd.extras) {
     openExtras();
     return;
@@ -1374,6 +1401,7 @@ function executeCommand(index) {
     state.freshCommands = {};
     state.notebookUnread = false;
     state.asking = null;
+    state.showing = null;
     state.firstAnswers = {};
     state.backlog = [];
     state.selected = 0;
@@ -1399,6 +1427,10 @@ function executeCommand(index) {
     // 推理の問い（ADR-0044）。答えが正しければ、このコマンドの
     // setFlag／giveItem／goto と successLines が実行される
     startQuestion(cmd, cmdLines);
+    return;
+  }
+  if (cmd.show) {
+    startShow(cmd, cmdLines);
     return;
   }
   applyCommandOutcome(cmd, cmdLines, showFirstTimeImage);
@@ -1473,7 +1505,17 @@ function startQuestion(cmd, cmdLines) {
     return;
   }
   restoreSceneImage();
-  state.asking = { id: ded.id, sceneId: state.sceneId, label: cmd.label };
+  state.asking = {
+    id: ded.id, sceneId: state.sceneId, label: cmd.label,
+    // 正解したときに実行する結果。「みせる」の反応から問いに入る場合も
+    // あるので、コマンドを探し直さずにここへ写しておく
+    outcome: {
+      label: cmd.label, setFlag: cmd.setFlag, giveItem: cmd.giveItem,
+      goto: cmd.goto, successLines: cmd.successLines,
+      speaker: cmd.goto ? cmd.speaker : undefined,
+      expression: cmd.goto ? cmd.expression : undefined,
+    },
+  };
   state.selected = 0;
   const portrait = portraitPlan(cmd.speaker || null, cmd.expression);
   showLines([...cmdLines, `【推理】${ded.question}`], {
@@ -1511,8 +1553,8 @@ function answerQuestion(choice) {
   state.flags.add(ded.id);
   playSe("page");
   const scene = state.data.scenes[state.asking.sceneId];
-  const cmd = scene &&
-    (scene.commands || []).find((c) => c.label === state.asking.label);
+  const cmd = state.asking.outcome || (scene &&
+    (scene.commands || []).find((c) => c.label === state.asking.label));
   state.asking = null;
   state.selected = 0;
   const lines = [...(choice.reply ? [choice.reply] : []),
@@ -1536,6 +1578,91 @@ function cancelQuestion() {
   });
   renderMenu();
   autosave();
+}
+
+/* ---- みせる（ADR-0045） ----
+ * コマンドの show: { reactions: [...], default: [...] } で、持っている
+ * 証拠品から1つを選んで相手に見せる。反応は reactions の上から、
+ * item が一致し requiresFlag／hideIfFlag を満たす最初のもの。
+ * 反応には lines と setFlag／giveItem／goto／speaker／expression／bgm、
+ * または ask（そのまま推理の問いへ）を書ける。合う反応がなければ
+ * default の台詞（相手の speaker で）。どちらの後もコマンド選択に戻る。 */
+function startShow(cmd, cmdLines) {
+  restoreSceneImage();
+  state.showing = { sceneId: state.sceneId, label: cmd.label };
+  state.selected = 0;
+  const portrait = portraitPlan(cmd.speaker || null, cmd.expression);
+  const lines = cmdLines.length ? cmdLines : ["（何を見せようか）"];
+  showLines(lines, { images: [portrait.src], applyImages: portrait.apply });
+  requestBgm(cmd.bgm);
+  renderMenu();
+  autosave();
+}
+
+function reactionMatches(r, itemId) {
+  if (r.item !== itemId) return false;
+  if (r.requiresFlag && !state.flags.has(r.requiresFlag)) return false;
+  if (r.hideIfFlag && state.flags.has(r.hideIfFlag)) return false;
+  return true;
+}
+
+function showItemTo(itemId) {
+  const scene = state.data.scenes[state.sceneId];
+  const cmd = state.showing &&
+    (scene.commands || []).find((c) => c.label === state.showing.label);
+  state.showing = null;
+  state.selected = 0;
+  if (!cmd || !cmd.show) {
+    renderMenu();
+    return;
+  }
+  const name = (state.data.items[itemId] || {}).name || itemId;
+  pushBacklog("", `▶ ${name}を見せた`);
+  const reaction = (cmd.show.reactions || [])
+    .find((r) => reactionMatches(r, itemId));
+  if (!reaction) {
+    const portrait = portraitPlan(cmd.speaker || null, cmd.show.defaultExpression);
+    showLines(cmd.show.default || ["（反応はない。別のものを見せよう）"], {
+      images: [portrait.src], applyImages: portrait.apply,
+    });
+    renderMenu();
+    autosave();
+    return;
+  }
+  if (reaction.se) playSe(reaction.se);
+  const outcome = {
+    label: cmd.label,
+    speaker: reaction.speaker !== undefined ? reaction.speaker : cmd.speaker,
+    expression: reaction.expression !== undefined
+      ? reaction.expression : cmd.expression,
+    setFlag: reaction.setFlag, giveItem: reaction.giveItem,
+    goto: reaction.goto, bgm: reaction.bgm,
+    ask: reaction.ask, successLines: reaction.successLines,
+  };
+  if (reaction.ask) {
+    startQuestion(outcome, reaction.lines || []);
+    return;
+  }
+  applyCommandOutcome(outcome, reaction.lines || [], false);
+}
+
+function cancelShow() {
+  state.showing = null;
+  state.selected = 0;
+  renderMenu();
+}
+
+/* いま気になっていること（ADR-0045）: data の hints を上から見て、
+ * when（フラグか証拠品ID）がそろい unless が立っていない最後の1つ */
+function currentHint() {
+  const has = (key) => state.flags.has(key) || state.items.includes(key);
+  let hint = null;
+  (state.data.hints || []).forEach((h) => {
+    if (h.when && !has(h.when)) return;
+    if (h.unless && has(h.unless)) return;
+    hint = h;
+  });
+  return hint ? hint.text : "";
 }
 
 /* エンディングの推理の記録（ADR-0044）。showRecord の付いたシーンの
@@ -1879,6 +2006,7 @@ function buildSaveData() {
     displayedScene: state.displayedSceneSrc,
     placeText: el.place.textContent,
     asking: state.asking,
+    showing: state.showing,
     firstAnswers: state.firstAnswers,
   };
 }
@@ -1948,6 +2076,7 @@ function restoreSave(data) {
   }
   if (data.placeText !== undefined) el.place.textContent = data.placeText;
   state.asking = data.asking || null;
+  state.showing = data.showing || null;
   state.firstAnswers = { ...(data.firstAnswers || {}) };
   enterScene(data.sceneId, {
     lines: data.currentLines || [],

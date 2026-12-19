@@ -234,6 +234,136 @@
       "question": "この事件をほどいたのは何だったか？"
     }
   ],
+  "hints": [
+    {
+      "text": "潮見島に着いたら、港と民宿で澪のことを聞いてみよう。"
+    },
+    {
+      "text": "岡部船長は、あの日、澪を見ていないと言う。民宿の和子に会おう。",
+      "when": "heard_captain"
+    },
+    {
+      "text": "澪の部屋に、何か残っていないか。",
+      "when": "talked_kazuko"
+    },
+    {
+      "text": "半券の日付が一日ずれている。和子に見せてみよう。",
+      "when": "found_ticket"
+    },
+    {
+      "text": "澪は本当に島を出たのか。推理してみよう。",
+      "unless": "deduce_ch1",
+      "when": "showed_ticket"
+    },
+    {
+      "text": "鉄浜島へ。拓也が働いていた造船所と、下宿を調べよう。",
+      "when": "deduce_ch1"
+    },
+    {
+      "text": "源三は何か知っている。拓也の下宿も調べたい。",
+      "when": "talked_kubota_ch2"
+    },
+    {
+      "text": "日誌の切れ端に「澪に預けた」。下宿に、まだ何か隠されていないか。",
+      "when": "found_diary"
+    },
+    {
+      "text": "署名簿の写しを、源三に見せてみよう。",
+      "when": "found_signature"
+    },
+    {
+      "text": "拓也は澪に何を預けたのか。推理してみよう。",
+      "unless": "deduce_ch2",
+      "when": "showed_signature"
+    },
+    {
+      "text": "神楽島の祭りへ。澪を見た人がいないか、聞き込もう。",
+      "when": "deduce_ch2"
+    },
+    {
+      "text": "澪らしき人を見たという。神社の写真展示を確かめよう。",
+      "when": "heard_sighting"
+    },
+    {
+      "text": "写真に澪が写っていた。白石記者と話そう。",
+      "when": "found_photo"
+    },
+    {
+      "text": "澪から白石への手紙を読んで、白石に見せよう。",
+      "when": "met_aoi"
+    },
+    {
+      "text": "澪は神社に来なかった。神楽殿の裏を調べよう。",
+      "when": "waited_aoi"
+    },
+    {
+      "text": "澪はなぜ現れなかったのか。推理してみよう。",
+      "unless": "deduce_ch3",
+      "when": "found_trace"
+    },
+    {
+      "text": "蜜柑島へ。開発予定地と、藤堂のアリバイを調べよう。",
+      "when": "deduce_ch3"
+    },
+    {
+      "text": "境界杭に新しい傷がある。藤堂本人に話を聞こう。",
+      "when": "found_stake"
+    },
+    {
+      "text": "藤堂は最終フェリーで島を出たという。海岸で潮の具合を調べよう。",
+      "when": "heard_alibi"
+    },
+    {
+      "text": "潮見表がある。九月十二日の夜を探してみよう。",
+      "unless": "deduce_tide",
+      "when": "got_tide"
+    },
+    {
+      "text": "砂州を本当に歩いて渡れるのか、岡部船長に確かめよう。",
+      "when": "deduce_tide"
+    },
+    {
+      "text": "柑橘畑に戻って、藤堂に潮見表を見せよう。",
+      "when": "sandbar_proof"
+    },
+    {
+      "text": "潮見島の祭りの夜。白石と合流して、澪を探そう。",
+      "when": "deduce_ch4"
+    },
+    {
+      "text": "人混みの向こうに澪がいた。話しかけよう。",
+      "when": "spotted_mio"
+    },
+    {
+      "text": "帳簿の写しを、白石に渡そう。",
+      "when": "met_mio"
+    },
+    {
+      "text": "藤堂は「蜜柑島の土地の取引は正規の手続き」と言う。証拠を順に突きつけよう。",
+      "when": "todo_met"
+    },
+    {
+      "text": "藤堂は「あの夜、鉄浜島にいたとでも？」と言い返した。",
+      "when": "todo_step1"
+    },
+    {
+      "text": "藤堂は「金の流れでも示せるなら別だ」と言い返した。",
+      "when": "todo_step2"
+    },
+    {
+      "text": "民宿に戻ろう。和子が待っている。",
+      "when": "todo_resolved"
+    },
+    {
+      "text": "澪と話そう。",
+      "when": "kazuko_reunion"
+    },
+    {
+      "text": "この事件をほどいたのは何だったのか。",
+      "unless": "deduce_ch5",
+      "when": "mio_farewell"
+    }
+  ],
   "items": {
     "aoi_letter": {
       "chapter": "第3章",
@@ -484,6 +614,14 @@
         {
           "flag": "confronted_todo",
           "text": "干潮の砂州でアリバイが崩れた。"
+        },
+        {
+          "flag": "todo_step1",
+          "text": "境界杭の傷を突きつけると「あの夜、鉄浜島にいたとでも？」と言い返した。"
+        },
+        {
+          "flag": "todo_step2",
+          "text": "潮見表を突きつけると「金の流れでも示せるなら別だ」と言い返した。"
         }
       ],
       "role": "瀬戸内リゾート開発の専務。事件の黒幕か"
@@ -809,21 +947,46 @@
         },
         {
           "expression": "angry",
-          "label": "はなす：久保田源三（署名簿を見せる）",
-          "lines": [
-            {
-              "bgm": "explore",
-              "expression": "angry",
-              "image": "img/scene/dock.png?v=20261216b",
-              "place": "鉄浜造船所・ドック",
-              "speaker": "kubota",
-              "text": "「源三さん、署名簿の写しが拓也の部屋に隠されていました。日誌には『澪に預けた』と」"
-            },
-            "源三は長い間黙って、ドックを見ていた。",
-            "「……拓也は、署名だけを隠しとったんじゃない。もっと大事なもんを、澪ちゃんに預けたはずじゃ」"
-          ],
-          "requiresItem": "signature_copy",
-          "setFlag": "showed_signature",
+          "label": "みせる：久保田源三",
+          "requiresFlag": "talked_kubota_ch2",
+          "show": {
+            "default": [
+              "「……そんなもんを見せられても、わしには何も言えん」"
+            ],
+            "reactions": [
+              {
+                "item": "signature_copy",
+                "lines": [
+                  {
+                    "bgm": "explore",
+                    "expression": "angry",
+                    "image": "img/scene/dock.png?v=20261216b",
+                    "place": "鉄浜造船所・ドック",
+                    "speaker": "kubota",
+                    "text": "「源三さん、署名簿の写しが拓也の部屋に隠されていました。日誌には『澪に預けた』と」"
+                  },
+                  "源三は長い間黙って、ドックを見ていた。",
+                  "「……拓也は、署名だけを隠しとったんじゃない。もっと大事なもんを、澪ちゃんに預けたはずじゃ」"
+                ],
+                "setFlag": "showed_signature"
+              },
+              {
+                "expression": "normal",
+                "item": "diary_page",
+                "lines": [
+                  "「……拓也の字じゃな。『澪に預けた。あとは頼む』か」",
+                  "「だが、これだけでは何を預けたのか分からん。あの子の部屋に、まだ何かあるはずじゃ」"
+                ]
+              },
+              {
+                "expression": "normal",
+                "item": "ticket",
+                "lines": [
+                  "「フェリーの半券？　船のことは岡部に聞け。わしは造船所の人間じゃ」"
+                ]
+              }
+            ]
+          },
           "speaker": "kubota"
         },
         {
@@ -1052,22 +1215,40 @@
         },
         {
           "expression": "normal",
-          "goto": "kagura_shrine",
-          "label": "はなす：白石葵（手紙について）",
-          "lines": [
-            {
-              "bgm": "festival_day",
-              "expression": "normal",
-              "image": "img/scene/kagura_festival.png?v=20261216b",
-              "place": "神楽島・祭りの通り",
-              "speaker": "aoi",
-              "text": "「今夜の夜神楽が、澪さんとの約束の場所です。神楽殿の裏で待つことになってます」"
-            },
-            "「帳簿の写しには、補助金の二重計上の証拠が残ってるはずです。それが公になれば、藤堂専務は逃げられません」",
-            "日が傾き、祭りの通りにも提灯の明かりが灯り始めた。"
-          ],
-          "requiresItem": "aoi_letter",
-          "se": "drum",
+          "label": "みせる：白石葵",
+          "requiresFlag": "met_aoi",
+          "show": {
+            "default": [
+              "「それが、澪さんの手がかりになるんですか？」"
+            ],
+            "reactions": [
+              {
+                "goto": "kagura_shrine",
+                "item": "aoi_letter",
+                "lines": [
+                  {
+                    "bgm": "festival_day",
+                    "expression": "normal",
+                    "image": "img/scene/kagura_festival.png?v=20261216b",
+                    "place": "神楽島・祭りの通り",
+                    "speaker": "aoi",
+                    "text": "「今夜の夜神楽が、澪さんとの約束の場所です。神楽殿の裏で待つことになってます」"
+                  },
+                  "「帳簿の写しには、補助金の二重計上の証拠が残ってるはずです。それが公になれば、藤堂専務は逃げられません」",
+                  "日が傾き、祭りの通りにも提灯の明かりが灯り始めた。"
+                ],
+                "se": "drum"
+              },
+              {
+                "expression": "normal",
+                "item": "festival_photo",
+                "lines": [
+                  "「昨日の夕方の写真ですよね。澪さん、やっぱりこの島に来てたんだ」",
+                  "「でも、私の前には現れなかった。……何かあったのかも」"
+                ]
+              }
+            ]
+          },
           "speaker": "aoi"
         }
       ],
@@ -1277,32 +1458,62 @@
           "requiresFlag": "heard_alibi"
         },
         {
-          "ask": "deduce_ch4",
-          "goto": "chapter4_end",
+          "expression": "normal",
           "hideIfFlag": "confronted_todo",
-          "label": "すいり：藤堂のアリバイは本物か",
-          "requiresFlag": "sandbar_proof",
-          "setFlag": "confronted_todo",
-          "successLines": [
-            {
-              "bgm": "tension",
-              "expression": "normal",
-              "image": "img/scene/mikan_orchard.png?v=20261216b",
-              "place": "蜜柑島・柑橘畑",
-              "speaker": "todo",
-              "text": "「まだ何か？　アリバイの話は終わったはずですが」"
-            },
-            "「最終フェリーは20時40分。だが、あの夜の干潮は23時12分でした」",
-            "「潮が引けば、蜜柑島と鉄浜島の間に砂州が現れる。歩いて渡れるんですよ、藤堂さん」",
-            {
-              "expression": "angry",
-              "speaker": "todo",
-              "text": "「……何を根拠に、そんなことを」"
-            },
-            "「潮見表と、岡部船長の証言です。あなたはあの夜、鉄浜島へ行けた」",
-            "藤堂はしばらく黙り、それから背を向けた。「証拠を持ってきなさい、刑事さん」",
-            "（アリバイは崩れた。あとは、澪の持つ帳簿の写しだ）"
-          ]
+          "label": "みせる：藤堂誠一",
+          "requiresFlag": "heard_alibi",
+          "show": {
+            "default": [
+              "「刑事さん、私も暇ではないんですがね」"
+            ],
+            "reactions": [
+              {
+                "ask": "deduce_ch4",
+                "goto": "chapter4_end",
+                "item": "tide_table",
+                "lines": [
+                  {
+                    "bgm": "tension",
+                    "expression": "normal",
+                    "image": "img/scene/mikan_orchard.png?v=20261216b",
+                    "place": "蜜柑島・柑橘畑",
+                    "speaker": "todo",
+                    "text": "「まだ何か？　アリバイの話は終わったはずですが」"
+                  },
+                  "篠原は、潮見表を藤堂の前に差し出した。"
+                ],
+                "requiresFlag": "sandbar_proof",
+                "setFlag": "confronted_todo",
+                "successLines": [
+                  "「最終フェリーは20時40分。だが、あの夜の干潮は23時12分でした」",
+                  "「潮が引けば、蜜柑島と鉄浜島の間に砂州が現れる。歩いて渡れるんですよ、藤堂さん」",
+                  {
+                    "expression": "angry",
+                    "speaker": "todo",
+                    "text": "「……何を根拠に、そんなことを」"
+                  },
+                  "「潮見表と、岡部船長の証言です。あなたはあの夜、鉄浜島へ行けた」",
+                  "藤堂はしばらく黙り、それから背を向けた。「証拠を持ってきなさい、刑事さん」",
+                  "（アリバイは崩れた。あとは、澪の持つ帳簿の写しだ）"
+                ]
+              },
+              {
+                "item": "tide_table",
+                "lines": [
+                  "「潮見表？　それがどうかしましたか。最終フェリーは20時40分、それだけのことです」",
+                  "（潮見表だけでは足りない。砂州を本当に歩いて渡れるのか、確かめないと）"
+                ]
+              },
+              {
+                "expression": "angry",
+                "item": "stake_photo",
+                "lines": [
+                  "「境界杭の傷？　測量のときに付いたものでしょう。私には関係ない」"
+                ]
+              }
+            ]
+          },
+          "speaker": "todo"
         }
       ],
       "image": "img/scene/mikan_orchard.png?v=20261216b",
@@ -1502,21 +1713,39 @@
         },
         {
           "expression": "normal",
-          "label": "はなす：和子（半券を見せる）",
-          "lines": [
-            {
-              "bgm": "explore",
-              "expression": "normal",
-              "image": "img/scene/minshuku.png?v=20261216b",
-              "place": "民宿「みやけ」",
-              "speaker": "kazuko",
-              "text": "「この半券、日付が一日ずれています。澪さんは本当に、あの日のフェリーに乗ったんでしょうか」"
-            },
-            "和子の目に、涙が浮かんだ。",
-            "「やっぱり……。あの子は、島を出てなんかいないんです」"
-          ],
-          "requiresItem": "ticket",
-          "setFlag": "showed_ticket",
+          "label": "みせる：和子",
+          "requiresFlag": "talked_kazuko",
+          "show": {
+            "default": [
+              "「……それが、澪と何か関係あるんですか」"
+            ],
+            "reactions": [
+              {
+                "item": "ticket",
+                "lines": [
+                  {
+                    "bgm": "explore",
+                    "expression": "normal",
+                    "image": "img/scene/minshuku.png?v=20261216b",
+                    "place": "民宿「みやけ」",
+                    "speaker": "kazuko",
+                    "text": "「この半券、日付が一日ずれています。澪さんは本当に、あの日のフェリーに乗ったんでしょうか」"
+                  },
+                  "和子の目に、涙が浮かんだ。",
+                  "「やっぱり……。あの子は、島を出てなんかいないんです」"
+                ],
+                "setFlag": "showed_ticket"
+              },
+              {
+                "expression": "sad",
+                "item": "letter",
+                "lines": [
+                  "「それは、私が書いた手紙です。警察は、取り合ってくれなかったから……」",
+                  "「刑事さん。どうか、あの子を見つけてください」"
+                ]
+              }
+            ]
+          },
           "speaker": "kazuko"
         },
         {
@@ -1746,8 +1975,9 @@
           ]
         },
         {
+          "bgm": "tension",
           "expression": "angry",
-          "goto": "shiomi_minshuku",
+          "hideIfFlag": "todo_met",
           "label": "はなす：藤堂誠一",
           "lines": [
             {
@@ -1759,21 +1989,101 @@
               "text": "「刑事さん。祭りの夜に、何の真似ですか」"
             },
             "藤堂誠一が、人混みを分けて現れた。だが、その顔にはもう余裕がなかった。",
-            "「帳簿の写しは、白石記者に渡りました。境界杭の写真も、砂州のアリバイ崩しも、明日の記事になります」",
-            "「拓也さんの死も、事故ではなかった。帳簿を取り戻そうとしたあなたの部下と揉み合い、ドックから転落した」",
             {
-              "bgm": "tension",
               "expression": "normal",
-              "image": "img/scene/shiomi_festival.png?v=20261216b",
-              "place": "潮見島・祭りの通り",
               "speaker": "todo",
-              "text": "「……島の未来のためだった。私のやり方でなければ、島は終わっていた」"
+              "text": "「蜜柑島の土地の取引は、すべて正規の手続きです。何か問題でも？」"
             },
-            "「島の未来を決めるのは、島の人たちですよ、藤堂さん」",
-            "遠くで太鼓の音が止んだ。藤堂は肩を落とし、その場に立ち尽くしていた。"
+            "（逃げ道を、一つずつふさいでいくしかない）"
           ],
           "requiresFlag": "ledger_handed",
-          "setFlag": "todo_resolved",
+          "setFlag": "todo_met",
+          "speaker": "todo"
+        },
+        {
+          "bgm": "tension",
+          "expression": "angry",
+          "hideIfFlag": "todo_resolved",
+          "label": "つきつける：藤堂誠一",
+          "lines": [
+            "（藤堂に、何を突きつけるか）"
+          ],
+          "requiresFlag": "todo_met",
+          "show": {
+            "default": [
+              "「それが何の証拠になるんです？」"
+            ],
+            "reactions": [
+              {
+                "hideIfFlag": "todo_step1",
+                "item": "stake_photo",
+                "lines": [
+                  "「蜜柑島の境界杭です。新しい傷は、測量の後に誰かが杭を動かした跡だ」",
+                  {
+                    "expression": "angry",
+                    "speaker": "todo",
+                    "text": "「……杭など、誰でも動かせる。それとも私が、あの夜、鉄浜島にいたとでも？」"
+                  }
+                ],
+                "setFlag": "todo_step1"
+              },
+              {
+                "hideIfFlag": "todo_step2",
+                "item": "tide_table",
+                "lines": [
+                  "「九月十二日の干潮は23時12分。最終フェリーの後でも、砂州を歩いて鉄浜島へ渡れた」",
+                  {
+                    "expression": "angry",
+                    "speaker": "todo",
+                    "text": "「……潮がどうであれ、私が拓也くんに会った証拠にはならない。金の流れでも示せるなら、話は別ですがね」"
+                  }
+                ],
+                "requiresFlag": "todo_step1",
+                "setFlag": "todo_step2"
+              },
+              {
+                "goto": "shiomi_minshuku",
+                "item": "ledger_copy",
+                "lines": [
+                  "「帳簿の写しは、白石記者に渡りました。境界杭の写真も、砂州のアリバイ崩しも、明日の記事になります」",
+                  "「拓也さんの死も、事故ではなかった。帳簿を取り戻そうとしたあなたの部下と揉み合い、ドックから転落した」",
+                  {
+                    "bgm": "tension",
+                    "expression": "normal",
+                    "image": "img/scene/shiomi_festival.png?v=20261216b",
+                    "place": "潮見島・祭りの通り",
+                    "speaker": "todo",
+                    "text": "「……島の未来のためだった。私のやり方でなければ、島は終わっていた」"
+                  },
+                  "「島の未来を決めるのは、島の人たちですよ、藤堂さん」",
+                  "遠くで太鼓の音が止んだ。藤堂は肩を落とし、その場に立ち尽くしていた。"
+                ],
+                "requiresFlag": "todo_step2",
+                "setFlag": "todo_resolved"
+              },
+              {
+                "item": "ledger_copy",
+                "lines": [
+                  {
+                    "expression": "normal",
+                    "speaker": "todo",
+                    "text": "「帳簿の写し？　写しなど、いくらでも作れる。私がこの件に関わった証拠でもあるんですか」"
+                  },
+                  "（まだ早い。藤堂が言い逃れできない順に、突きつけないと）"
+                ]
+              },
+              {
+                "item": "tide_table",
+                "lines": [
+                  {
+                    "expression": "normal",
+                    "speaker": "todo",
+                    "text": "「潮見表？　祭りの夜に、潮の話ですか」"
+                  }
+                ]
+              }
+            ]
+          },
           "speaker": "todo"
         },
         {
